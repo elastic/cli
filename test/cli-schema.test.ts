@@ -86,14 +86,15 @@ describe('cli schema', () => {
     assert.equal(routing?.separator, undefined)
   })
 
-  it('emits slo commands under their canonical names with the legacy names as aliases', async () => {
+  it('emits slo commands under their canonical names only', async () => {
     const { code, stdout, stderr } = await runCliSchema()
     assert.equal(code, 0, stderr)
 
     const schema = JSON.parse(stdout) as { namespaces: CliNamespace[] }
     const slo = ['stack', 'kb', 'slo']
-    assert.deepEqual(findCommand(schema.namespaces, slo, 'list')?.aliases, ['find-slos-op'])
-    assert.deepEqual(findCommand(schema.namespaces, slo, 'get')?.aliases, ['get-slo-op'])
+    const list = findCommand(schema.namespaces, slo, 'list')
+    assert.ok(list != null)
+    assert.equal(list.aliases, undefined)
     assert.equal(findCommand(schema.namespaces, slo, 'find-slos-op'), undefined)
   })
 })

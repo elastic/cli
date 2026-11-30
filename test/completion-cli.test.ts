@@ -81,19 +81,16 @@ describe('elastic CLI -- shell completion end-to-end', () => {
     assert.ok(out.candidates.includes('search'))
   })
 
-  it('`__complete -- kb slo ""` lists slo canonical names and legacy aliases', async () => {
+  it('`__complete -- kb slo ""` lists slo canonical names and no upstream names', async () => {
     const { code, stdout } = await runCli(['__complete', '--', 'kb', 'slo', ''])
     assert.equal(code, 0)
     const out = parseProtocol(stdout)
-    for (const expected of ['list', 'get', 'find-slos-op', 'get-slo-op']) {
+    for (const expected of ['list', 'get']) {
       assert.ok(out.candidates.includes(expected), `missing "${expected}" in ${out.candidates.join(',')}`)
     }
-  })
-
-  it('`__complete -- kb slo get-slo-op --` lists the flags of the leaf reached through its alias', async () => {
-    const { code, stdout } = await runCli(['__complete', '--', 'kb', 'slo', 'get-slo-op', '--'])
-    assert.equal(code, 0)
-    assert.ok(parseProtocol(stdout).candidates.includes('--id'))
+    for (const unexpected of ['find-slos-op', 'get-slo-op']) {
+      assert.ok(!out.candidates.includes(unexpected), `unexpected "${unexpected}" in ${out.candidates.join(',')}`)
+    }
   })
 
   it('`__complete -- kb slo list --` lists the flags of the leaf reached through its canonical name', async () => {

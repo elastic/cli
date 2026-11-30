@@ -105864,9 +105864,6 @@
                     }
                   ],
                   "summary": "Get a paginated list of SLOs",
-                  "aliases": [
-                    "find-slos-op"
-                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -105989,9 +105986,6 @@
                     }
                   ],
                   "summary": "Create an SLO",
-                  "aliases": [
-                    "create-slo-op"
-                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106036,9 +106030,6 @@
                     }
                   ],
                   "summary": "Bulk delete SLO definitions and their associated summary and rollup data.",
-                  "aliases": [
-                    "bulk-delete-op"
-                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106081,9 +106072,6 @@
                     }
                   ],
                   "summary": "Retrieve the status of the bulk deletion",
-                  "aliases": [
-                    "bulk-delete-status-op"
-                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106144,9 +106132,6 @@
                     }
                   ],
                   "summary": "Batch delete rollup and summary data",
-                  "aliases": [
-                    "delete-rollup-data-op"
-                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106197,9 +106182,6 @@
                     }
                   ],
                   "summary": "Compute SLO instance summaries in bulk at a point in time",
-                  "aliases": [
-                    "bulk-snapshot-op"
-                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106285,9 +106267,6 @@
                     }
                   ],
                   "summary": "Get the SLO definitions",
-                  "aliases": [
-                    "get-definitions-op"
-                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106334,9 +106313,6 @@
                     }
                   ],
                   "summary": "Batch delete SLO instances",
-                  "aliases": [
-                    "delete-slo-instances-op"
-                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106386,9 +106362,6 @@
                     }
                   ],
                   "summary": "Delete an SLO",
-                  "aliases": [
-                    "delete-slo-op"
-                  ],
                   "intent": {
                     "destructive": true,
                     "idempotent": true,
@@ -106451,9 +106424,6 @@
                     }
                   ],
                   "summary": "Get an SLO",
-                  "aliases": [
-                    "get-slo-op"
-                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106570,9 +106540,6 @@
                     }
                   ],
                   "summary": "Update an SLO",
-                  "aliases": [
-                    "update-slo-op"
-                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106618,9 +106585,6 @@
                     }
                   ],
                   "summary": "Reset an SLO",
-                  "aliases": [
-                    "reset-slo-op"
-                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106680,9 +106644,6 @@
                     }
                   ],
                   "summary": "Compute an SLO instance summary at a point in time",
-                  "aliases": [
-                    "get-snapshot-op"
-                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106728,9 +106689,6 @@
                     }
                   ],
                   "summary": "Disable an SLO",
-                  "aliases": [
-                    "disable-slo-op"
-                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106773,9 +106731,6 @@
                     }
                   ],
                   "summary": "Enable an SLO",
-                  "aliases": [
-                    "enable-slo-op"
-                  ],
                   "intent": {
                     "requiresAuth": true
                   }

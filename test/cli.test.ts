@@ -619,6 +619,30 @@ describe('elastic CLI -- command and option error ordering', () => {
     }
   })
 
+  it('rejects a renamed kb slo command by its upstream name', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'elastic-cli-kb-upstream-name-'))
+    await writeFile(join(dir, '.elasticrc.yml'), [
+      'current_context: local',
+      'contexts:',
+      '  local:',
+      '    kibana:',
+      '      url: http://localhost:5601',
+      '',
+    ].join('\n'))
+
+    try {
+      const { code, stderr } = await runCli(
+        ['stack', 'kb', 'slo', 'find-slos-op'],
+        { cwd: dir, env: { HOME: dir, USERPROFILE: dir, XDG_CONFIG_HOME: dir } }
+      )
+
+      assert.equal(code, 1)
+      assert.match(stderr, /unknown command: find-slos-op/)
+    } finally {
+      await rm(dir, { recursive: true })
+    }
+  })
+
   it('suggests the closest sibling for a near misspelling', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'elastic-cli-suggest-command-'))
     await writeFile(join(dir, '.elasticrc.yml'), [

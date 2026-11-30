@@ -203,22 +203,22 @@ describe('registerKbCommandsLazy', () => {
 })
 
 describe('slo command naming', () => {
-  const SLO_NAMES: ReadonlyArray<readonly [string, string]> = [
-    ['list', 'find-slos-op'],
-    ['create', 'create-slo-op'],
-    ['get', 'get-slo-op'],
-    ['update', 'update-slo-op'],
-    ['delete', 'delete-slo-op'],
-    ['enable', 'enable-slo-op'],
-    ['disable', 'disable-slo-op'],
-    ['reset', 'reset-slo-op'],
-    ['list-definitions', 'get-definitions-op'],
-    ['get-snapshot', 'get-snapshot-op'],
-    ['bulk-snapshot', 'bulk-snapshot-op'],
-    ['bulk-delete', 'bulk-delete-op'],
-    ['bulk-delete-status', 'bulk-delete-status-op'],
-    ['delete-rollup-data', 'delete-rollup-data-op'],
-    ['delete-instances', 'delete-slo-instances-op'],
+  const SLO_NAMES: readonly string[] = [
+    'list',
+    'create',
+    'get',
+    'update',
+    'delete',
+    'enable',
+    'disable',
+    'reset',
+    'list-definitions',
+    'get-snapshot',
+    'bulk-snapshot',
+    'bulk-delete',
+    'bulk-delete-status',
+    'delete-rollup-data',
+    'delete-instances',
   ]
 
   async function sloDefs (): Promise<KbApiDefinition[]> {
@@ -229,13 +229,13 @@ describe('slo command naming', () => {
     return kb.commands.find((c) => c.name() === 'slo')?.commands.find((c) => c.name() === name)
   }
 
-  it('registers slo leaves under canonical names with legacy aliases', async () => {
+  it('registers slo leaves under canonical names without aliases', async () => {
     const kb = registerKbCommands(await sloDefs())
     const slo = kb.commands.find((c) => c.name() === 'slo')
     assert.ok(slo != null)
     assert.deepEqual(
       new Map(slo.commands.map((c) => [c.name(), c.aliases()])),
-      new Map(SLO_NAMES.map(([name, alias]) => [name, [alias]])),
+      new Map(SLO_NAMES.map((name) => [name, []])),
     )
   })
 
@@ -251,20 +251,25 @@ describe('slo command naming', () => {
     assert.throws(() => registerKbCommands([...defs, synthetic]), /cannot add command 'list'/)
   })
 
-  for (const token of ['list', 'find-slos-op']) {
-    it(`loads the real slo list leaf when argv names it as ${token}`, async () => {
-      const kb = await registerKbCommandsLazy({ argv: ['node', 'elastic', 'kb', 'slo', token] })
-      const leaf = sloLeaf(kb, 'list')
-      assert.ok(leaf != null)
-      assert.equal(hasDryRun(leaf), true)
-    })
-  }
+  it('loads the real slo list leaf when argv names it', async () => {
+    const kb = await registerKbCommandsLazy({ argv: ['node', 'elastic', 'kb', 'slo', 'list'] })
+    const leaf = sloLeaf(kb, 'list')
+    assert.ok(leaf != null)
+    assert.equal(hasDryRun(leaf), true)
+  })
 
-  it('builds slo stubs with canonical names and legacy aliases when argv names no leaf', async () => {
+  it('stays on stubs when argv names a slo command by its upstream name', async () => {
+    const kb = await registerKbCommandsLazy({ argv: ['node', 'elastic', 'kb', 'slo', 'find-slos-op'] })
+    const stub = sloLeaf(kb, 'list')
+    assert.ok(stub != null)
+    assert.equal(hasDryRun(stub), false)
+  })
+
+  it('builds slo stubs with canonical names and no aliases when argv names no leaf', async () => {
     const kb = await registerKbCommandsLazy({ argv: ['node', 'elastic', 'kb', 'slo'] })
     const stub = sloLeaf(kb, 'get')
     assert.ok(stub != null)
-    assert.deepEqual(stub.aliases(), ['get-slo-op'])
+    assert.deepEqual(stub.aliases(), [])
     assert.equal(hasDryRun(stub), false)
   })
 
@@ -275,9 +280,9 @@ describe('slo command naming', () => {
     assert.equal(hasDryRun(leaf), false)
   })
 
-  it('swaps a stub for the real leaf when invoked through its alias after the sniff misses', async (t) => {
+  it('swaps a renamed stub for the real leaf after the sniff misses', async (t) => {
     // the sniffer takes the `--use-context` value as the kb token and misses the leaf
-    const argv = ['node', 'elastic', '--use-context', 'kb', 'kb', 'slo', 'get-slo-op', '--id', 'my-slo']
+    const argv = ['node', 'elastic', '--use-context', 'kb', 'kb', 'slo', 'get', '--id', 'my-slo']
     const kb = await registerKbCommandsLazy({ argv })
     const stub = sloLeaf(kb, 'get')
     assert.ok(stub != null)

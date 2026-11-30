@@ -21,15 +21,15 @@
  *
  * Definitions reference upstream `@elastic/schemas` names (e.g. `slo.find_slos_op`).
  * Each definition is loaded with a precomputed `cliPath` built by
- * `resolveKbCommandNaming` (which `src/kb/register.ts` also uses), so scripts
- * invoke the canonical CLI name (e.g. `stack kb slo list`) rather than the
- * upstream name.
+ * `resolveKbCommandName` (which `src/kb/register.ts` also uses), so scripts
+ * invoke the CLI name (e.g. `stack kb slo list`); the upstream name is not
+ * registered for renamed commands.
  */
 
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import { loadAllKbApis } from '../../src/kb/apis.ts'
-import { resolveKbCommandNaming } from '../../src/kb/aliases.ts'
+import { resolveKbCommandName } from '../../src/kb/command-names.ts'
 import { parseTestFile, shouldSkipServerlessProject, shouldSkipStackVersion, stackSinceFor } from './parser.ts'
 import stackSince from './stack-since.json' with { type: 'json' }
 import { generateScript, generateRunner, type RunnerScript } from './generator.ts'
@@ -94,7 +94,7 @@ const STREAM_IMPORT_PREAMBLE = [
 
 const apis = (await loadAllKbApis()).map((def) => ({
   ...def,
-  cliPath: [def.namespace, resolveKbCommandNaming(def.namespace, def.name).name],
+  cliPath: [def.namespace, resolveKbCommandName(def.namespace, def.name)],
 }))
 
 mkdirSync(OUT_DIR, { recursive: true })

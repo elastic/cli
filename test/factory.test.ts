@@ -724,65 +724,6 @@ describe('defineCommand', () => {
     })
   })
 
-  describe('aliases', () => {
-    it('registers aliases on the command', () => {
-      const cmd = defineCommand({ name: 'get', aliases: ['legacy-op'], description: 'Get', handler: () => ({}) })
-      assert.deepEqual(cmd.aliases(), ['legacy-op'])
-    })
-
-    it('runs the handler when invoked through an alias inside a group', async () => {
-      const received: ParsedResult[] = []
-      const cmd = defineCommand({
-        name: 'get',
-        aliases: ['legacy-op'],
-        description: 'Get',
-        handler: (p) => { received.push(p); return {} },
-      })
-      const group = defineGroup({ name: 'slo', description: 'SLO' }, cmd)
-      group.exitOverride()
-      await captureDuring(() => group.parseAsync(['legacy-op'], { from: 'user' }))
-      assert.equal(received.length, 1)
-    })
-
-    it('throws when an alias is not a valid command name', () => {
-      assert.throws(
-        () => defineCommand({ name: 'get', aliases: ['Bad'], description: 'Get', handler: () => ({}) }),
-        /invalid command name/,
-      )
-    })
-
-    it('throws when an alias is repeated', () => {
-      assert.throws(
-        () => defineCommand({ name: 'get', aliases: ['a', 'a'], description: 'Get', handler: () => ({}) }),
-        /duplicate alias "a"/,
-      )
-    })
-
-    it('throws when an alias equals the command name', () => {
-      assert.throws(
-        () => defineCommand({ name: 'get', aliases: ['get'], description: 'Get', handler: () => ({}) }),
-        /alias "get" duplicates the command name/,
-      )
-    })
-
-    it('lists leaf aliases in group --help --json output', async () => {
-      const cmd = defineCommand({ name: 'get', aliases: ['legacy-op'], description: 'Get', handler: () => ({}) })
-      const group = defineGroup({ name: 'slo', description: 'SLO' }, cmd)
-      const prog = new Command('elastic')
-      prog.option('--json', 'output as JSON')
-      prog.addCommand(group)
-      prog.exitOverride()
-      group.exitOverride()
-      let out = ''
-      group.configureOutput({ writeOut: (s) => { out += s } })
-      try {
-        await prog.parseAsync(['--json', 'slo', '--help'], { from: 'user' })
-      } catch { /* exitOverride throws on --help */ }
-      const parsed = JSON.parse(out) as { commands: Array<{ name: string; aliases?: string[] }> }
-      assert.deepEqual(parsed.commands.find((c) => c.name === 'get')?.aliases, ['legacy-op'])
-    })
-  })
-
   describe('option short alias validation', () => {
     it('throws when short alias is more than one character', () => {
       assert.throws(
@@ -3134,30 +3075,6 @@ describe('isCommandAllowed', () => {
     // cloud.hosted is already blocked by the serverless profile; the extra blocked entry doesn't matter
     assert.equal(isCommandAllowed('cloud.hosted.deployments.list', policy), false)
   })
-
-  // --- canonical path plus alias paths ---
-
-  const sloDeletePaths = ['stack.kb.slo.delete', 'stack.kb.slo.delete-slo-op']
-
-  it('path list: blocked entry naming an alias path blocks the command', () => {
-    assert.equal(isCommandAllowed(sloDeletePaths, { blocked: ['stack.kb.slo.delete-slo-op'] }), false)
-  })
-
-  it('path list: allowed entry naming an alias path permits the command', () => {
-    assert.equal(isCommandAllowed(sloDeletePaths, { allowed: ['stack.kb.slo.delete-slo-op'] }), true)
-  })
-
-  it('path list: wildcard still matches', () => {
-    assert.equal(isCommandAllowed(sloDeletePaths, { allowed: ['stack.kb.slo.*'] }), true)
-  })
-
-  it('path list: profile + blocked entry naming an alias path blocks the command', () => {
-    assert.equal(isCommandAllowed(sloDeletePaths, { profile: 'stack', blocked: ['stack.kb.slo.delete-slo-op'] }), false)
-  })
-
-  it('path list: permits the command when no path matches a blocked entry', () => {
-    assert.equal(isCommandAllowed(sloDeletePaths, { blocked: ['stack.kb.slo.get'] }), true)
-  })
 })
 
 describe('command policy enforcement', () => {
@@ -3261,50 +3178,6 @@ describe('command policy enforcement', () => {
     const err = parsed['error'] as Record<string, unknown>
     assert.equal(err['code'], 'command_blocked')
   })
-
-  describe('blocked entry naming a leaf alias', () => {
-    async function runSloDelete (argv: string[]): Promise<{ handlerCalled: boolean, stderr: string }> {
-      let handlerCalled = false
-      const leaf = defineCommand({
-        name: 'delete',
-        aliases: ['delete-slo-op'],
-        description: 'Delete',
-        handler: () => { handlerCalled = true; return {} },
-      })
-      const group = defineGroup({ name: 'slo', description: 'SLO' }, leaf)
-      const prog = new Command('elastic')
-      prog.option('--json', 'output as JSON')
-      prog.addCommand(group)
-      prog.exitOverride()
-      group.exitOverride()
-      leaf.exitOverride()
-      const { stderr } = await captureStreams(() => prog.parseAsync(argv, { from: 'user' }).then(() => {}))
-      return { handlerCalled, stderr }
-    }
-
-    beforeEach(() => {
-      setResolvedConfig({ context: {}, commands: { blocked: ['slo.delete-slo-op'] } })
-    })
-
-    it('blocks the command invoked by its canonical name', async () => {
-      const { handlerCalled, stderr } = await runSloDelete(['slo', 'delete'])
-      assert.equal(handlerCalled, false)
-      assert.match(stderr, /command "slo\.delete" is not allowed/)
-    })
-
-    it('blocks the command invoked by its alias', async () => {
-      const { handlerCalled, stderr } = await runSloDelete(['slo', 'delete-slo-op'])
-      assert.equal(handlerCalled, false)
-      assert.match(stderr, /command "slo\.delete" is not allowed/)
-    })
-
-    it('emits command_blocked with --json', async () => {
-      const { handlerCalled, stderr } = await runSloDelete(['--json', 'slo', 'delete-slo-op'])
-      assert.equal(handlerCalled, false)
-      const parsed = JSON.parse(stderr) as { error: { code: string } }
-      assert.equal(parsed.error.code, 'command_blocked')
-    })
-  })
 })
 
 describe('hideBlockedCommands', () => {
@@ -3376,20 +3249,6 @@ describe('hideBlockedCommands', () => {
     hideBlockedCommands(root, { blocked: ['es.indices.get'] })
     assert.equal((leaf as unknown as Record<string, boolean>)['_hidden'], true)
     assert.equal((inner as unknown as Record<string, boolean>)['_hidden'], true)
-  })
-
-  it('hides a leaf when a blocked entry names its alias', () => {
-    const cmd = defineCommand({ name: 'search', aliases: ['legacy-op'], description: 'Search', handler: () => ({}) })
-    const root = makeRoot(defineGroup({ name: 'es', description: 'ES' }, cmd))
-    hideBlockedCommands(root, { blocked: ['es.legacy-op'] })
-    assert.equal((cmd as unknown as Record<string, boolean>)['_hidden'], true)
-  })
-
-  it('shows a leaf when an allowed entry names its alias', () => {
-    const cmd = defineCommand({ name: 'search', aliases: ['legacy-op'], description: 'Search', handler: () => ({}) })
-    const root = makeRoot(defineGroup({ name: 'es', description: 'ES' }, cmd))
-    hideBlockedCommands(root, { allowed: ['es.legacy-op'] })
-    assert.equal((cmd as unknown as Record<string, boolean>)['_hidden'], false)
   })
 })
 

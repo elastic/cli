@@ -16,7 +16,7 @@ import type { AvailabilityTarget } from '../lib/availability.ts'
 import { isAvailable, parseVersionHint } from '../lib/availability.ts'
 import { getResolvedConfig } from '../config/store.ts'
 import { buildStubLeaf } from '../lib/lazy-leaf.ts'
-import { matchesKbCommandToken, resolveKbCommandNaming } from './aliases.ts'
+import { resolveKbCommandName } from './command-names.ts'
 
 // Every Kibana definition passes `validateKbApiDefinition` as of @elastic/schemas 0.5.1;
 // the five upstream path-param defects that used to need an allowlist here are fixed.
@@ -28,10 +28,8 @@ import { matchesKbCommandToken, resolveKbCommandNaming } from './aliases.ts'
 function buildLeafHandle (def: KbApiDefinition, target?: AvailabilityTarget): OpaqueCommandHandle {
   validateKbApiDefinition(def)
   const intent = def.intent ?? inferIntentFromHttp(def.method)
-  const { name, aliases } = resolveKbCommandNaming(def.namespace, def.name)
   return defineCommand({
-    name,
-    ...(aliases.length > 0 ? { aliases } : {}),
+    name: resolveKbCommandName(def.namespace, def.name),
     description: def.description,
     ...(def.input !== undefined ? { input: def.input } : {}),
     readOnly: def.method === 'GET' || def.method === 'HEAD',
@@ -45,9 +43,8 @@ function buildLeafHandle (def: KbApiDefinition, target?: AvailabilityTarget): Op
 /**
  * Sniffs `process.argv` to identify which KB leaf command the user
  * intends to invoke. Returns `null` on ambiguity or help requests.
- * `kb <namespace> <token>` matches canonical names and aliases; `kb <token>`
- * matches upstream names only, so short canonical names like `list` cannot
- * match across namespaces.
+ * `kb <namespace> <token>` matches CLI names; `kb <token>` matches upstream
+ * names only, so short CLI names like `list` cannot match across namespaces.
  */
 function sniffInvokedLeaf (argv: readonly string[], manifest: readonly KbApiMeta[]): KbApiMeta | null {
   const kbIdx = argv.findIndex((a, i) => i >= 2 && (a === 'kb' || a === 'kibana'))
@@ -56,7 +53,7 @@ function sniffInvokedLeaf (argv: readonly string[], manifest: readonly KbApiMeta
   if (afterKb.length === 0) return null
   const namespaces = new Set(manifest.map(m => m.namespace))
   if (afterKb.length >= 2 && namespaces.has(afterKb[0]!)) {
-    return manifest.find(m => m.namespace === afterKb[0]! && matchesKbCommandToken(m.namespace, m.name, afterKb[1]!)) ?? null
+    return manifest.find(m => m.namespace === afterKb[0]! && resolveKbCommandName(m.namespace, m.name) === afterKb[1]!) ?? null
   }
   if (afterKb.length >= 1 && !namespaces.has(afterKb[0]!)) {
     return manifest.find(m => m.name === afterKb[0]!) ?? null
@@ -107,9 +104,8 @@ export async function registerKbCommandsLazy (
 
   function leafHandleFor (m: KbApiMeta): OpaqueCommandHandle {
     if (invoked != null && invokedDef != null && m === invoked) return buildLeafHandle(invokedDef, target)
-    const { name, aliases } = resolveKbCommandNaming(m.namespace!, m.name)
     return buildStubLeaf(
-      { name, description: m.description, ...(aliases.length > 0 ? { aliases } : {}) },
+      { name: resolveKbCommandName(m.namespace!, m.name), description: m.description },
       async () => buildLeafHandle(await loadKbApi(m), target),
     )
   }
