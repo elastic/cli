@@ -50,6 +50,14 @@ Commands are defined via shared config structures (see `factory.ts`). Custom log
 
 **Read [`ARCHITECTURE.md`](./ARCHITECTURE.md) before proposing structural changes.** It documents performance-critical design decisions (factory core split, per-endpoint API files, lazy loading, manifest format) that must not be refactored unless benchmarks prove the change is neutral.
 
+## Fix at the source
+
+Before changing command names, flags, descriptions, or input/response shapes that come from `@elastic/schemas`, decide where the defect you're fixing lives. The chain is API spec -> code generator (private `elastic/elastic-client-generator-js` repo) -> `@elastic/schemas` package -> this CLI.
+
+- Wrong, ugly, or inconsistent data in a schema or spec (names, `operationId`s, descriptions, types, missing `x-` annotations): **stop. Do not patch it here.** Tell the human which upstream repo owns it and draft an issue there.
+- CLI-only UX policy (output format, aliases, grouping, safety prompts) is in scope here.
+- Never add a per-endpoint or per-namespace override table to work around upstream data. Exception: a maintainer explicitly approves it as a stopgap and a tracking issue is linked in the code comment.
+
 ## Command Authoring Requirements
 
 All requirements below are non-negotiable and enforced at review time.
