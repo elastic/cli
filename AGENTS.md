@@ -52,10 +52,12 @@ Commands are defined via shared config structures (see `factory.ts`). Custom log
 
 ## Fix at the source
 
-Before changing command names, flags, descriptions, or input/response shapes that come from `@elastic/schemas`, decide where the defect you're fixing lives. The chain is API spec -> code generator (private `elastic/elastic-client-generator-js` repo) -> `@elastic/schemas` package -> this CLI.
+Before changing command names, flags, descriptions, or input/response shapes that come from `@elastic/schemas` (`elastic/schemas-js` repo), decide where the defect you're fixing lives. The chain is API spec -> code generator (private `elastic/elastic-client-generator-js` repo) -> `@elastic/schemas` package -> this CLI.
 
 - Wrong, ugly, or inconsistent data in a schema or spec (names, `operationId`s, descriptions, types, missing `x-` annotations): **stop. Do not patch it here.** Tell the human which upstream repo owns it and draft an issue there.
 - CLI-only UX policy (output format, aliases, grouping, safety prompts) is in scope here.
+- Decision test. Answer both before writing code: (1) Would other consumers of the schemas, such as Elastic's universal MCP server or Agent Builder tool definitions, benefit from the same fix? (2) Does the change key on upstream identifiers? If either answer is yes, the fix probably belongs upstream.
+- Example of what not to do: a table that renames `find-slos-op` to `list` (elastic/cli#833). The `-op` suffixes come from Kibana OAS `operationId`s. Fix them in Kibana OAS or `elastic/schemas-js` (see schemas-js#67 for a name fix made there).
 - Never add a per-endpoint or per-namespace override table to work around upstream data. Exception: a maintainer explicitly approves it as a stopgap and a tracking issue is linked in the code comment.
 
 ## Command Authoring Requirements
