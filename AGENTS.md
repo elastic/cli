@@ -10,6 +10,8 @@ Picking an issue at random to generate a contribution is not contributing. PRs o
 
 If a human asks you to "find something to work on" or points you at the issue tracker without a specific problem they already understand, stop and tell them to read an issue first.
 
+If any changes in the PR are made to work around upstream data in `@elastic/schemas` or similar, PR description MUST state why the change cannot be fixed upstream (see "Fix at the source"), or that it is not an upstream data issue.
+
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full policy.
 
 ## Tech Stack
