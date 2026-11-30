@@ -31,6 +31,7 @@ interface CliParameter {
 
 interface CliCommand {
   name: string
+  aliases?: string[]
   parameters: CliParameter[]
 }
 
@@ -83,5 +84,16 @@ describe('cli schema', () => {
     const routing = bulk?.parameters.find((p) => p.name === 'routing')
     assert.equal(routing?.repeatable, true)
     assert.equal(routing?.separator, undefined)
+  })
+
+  it('emits slo commands under their canonical names with the legacy names as aliases', async () => {
+    const { code, stdout, stderr } = await runCliSchema()
+    assert.equal(code, 0, stderr)
+
+    const schema = JSON.parse(stdout) as { namespaces: CliNamespace[] }
+    const slo = ['stack', 'kb', 'slo']
+    assert.deepEqual(findCommand(schema.namespaces, slo, 'list')?.aliases, ['find-slos-op'])
+    assert.deepEqual(findCommand(schema.namespaces, slo, 'get')?.aliases, ['get-slo-op'])
+    assert.equal(findCommand(schema.namespaces, slo, 'find-slos-op'), undefined)
   })
 })

@@ -66,8 +66,8 @@ Policy controlling which commands are permitted to run. Applies at the root leve
 | Name | Type | Required | Default value | Description |
 | - | - | - | - | - |
 | `profile` | string (`serverless` \| `stack` \| `default`) | no | - | Built-in allow-list profile. Mutually exclusive with `allowed`. |
-| `allowed` | array of strings | no | - | Explicit allow-list of command names/namespaces. Entries can use a trailing wildcard (example: `stack.es.*`) to match a namespace. Mutually exclusive with `profile` and `blocked`. |
-| `blocked` | array of strings | no | - | Explicit deny-list of command names/namespaces (everything else is allowed). Entries can use a trailing wildcard. Mutually exclusive with `allowed`. |
+| `allowed` | array of strings | no | - | Explicit allow-list of command names/namespaces. Entries can use a trailing wildcard (example: `stack.es.*`) to match a namespace. An entry naming a command's alias matches the command (example: `stack.kb.slo.delete-slo-op` applies to `stack.kb.slo.delete`). Mutually exclusive with `profile` and `blocked`. |
+| `blocked` | array of strings | no | - | Explicit deny-list of command names/namespaces (everything else is allowed). Entries can use a trailing wildcard. An entry naming a command's alias matches the command (example: `stack.kb.slo.delete-slo-op` applies to `stack.kb.slo.delete`). Mutually exclusive with `allowed`. |
 
 Valid combinations:
 

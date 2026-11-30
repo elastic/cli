@@ -105764,7 +105764,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "find-slos-op",
+                  "name": "list",
                   "parameters": [
                     {
                       "role": "flag",
@@ -105864,6 +105864,9 @@
                     }
                   ],
                   "summary": "Get a paginated list of SLOs",
+                  "aliases": [
+                    "find-slos-op"
+                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -105877,7 +105880,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "create-slo-op",
+                  "name": "create",
                   "parameters": [
                     {
                       "role": "flag",
@@ -105986,6 +105989,9 @@
                     }
                   ],
                   "summary": "Create an SLO",
+                  "aliases": [
+                    "create-slo-op"
+                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -105996,7 +106002,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "bulk-delete-op",
+                  "name": "bulk-delete",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106030,6 +106036,9 @@
                     }
                   ],
                   "summary": "Bulk delete SLO definitions and their associated summary and rollup data.",
+                  "aliases": [
+                    "bulk-delete-op"
+                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106040,7 +106049,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "bulk-delete-status-op",
+                  "name": "bulk-delete-status",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106072,6 +106081,9 @@
                     }
                   ],
                   "summary": "Retrieve the status of the bulk deletion",
+                  "aliases": [
+                    "bulk-delete-status-op"
+                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106085,7 +106097,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "delete-rollup-data-op",
+                  "name": "delete-rollup-data",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106132,6 +106144,9 @@
                     }
                   ],
                   "summary": "Batch delete rollup and summary data",
+                  "aliases": [
+                    "delete-rollup-data-op"
+                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106142,7 +106157,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "bulk-snapshot-op",
+                  "name": "bulk-snapshot",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106182,6 +106197,9 @@
                     }
                   ],
                   "summary": "Compute SLO instance summaries in bulk at a point in time",
+                  "aliases": [
+                    "bulk-snapshot-op"
+                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106192,7 +106210,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "get-definitions-op",
+                  "name": "list-definitions",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106267,6 +106285,9 @@
                     }
                   ],
                   "summary": "Get the SLO definitions",
+                  "aliases": [
+                    "get-definitions-op"
+                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106280,7 +106301,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "delete-slo-instances-op",
+                  "name": "delete-instances",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106313,6 +106334,9 @@
                     }
                   ],
                   "summary": "Batch delete SLO instances",
+                  "aliases": [
+                    "delete-slo-instances-op"
+                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106323,7 +106347,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "delete-slo-op",
+                  "name": "delete",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106362,6 +106386,9 @@
                     }
                   ],
                   "summary": "Delete an SLO",
+                  "aliases": [
+                    "delete-slo-op"
+                  ],
                   "intent": {
                     "destructive": true,
                     "idempotent": true,
@@ -106375,7 +106402,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "get-slo-op",
+                  "name": "get",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106424,6 +106451,9 @@
                     }
                   ],
                   "summary": "Get an SLO",
+                  "aliases": [
+                    "get-slo-op"
+                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106437,7 +106467,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "update-slo-op",
+                  "name": "update",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106540,6 +106570,9 @@
                     }
                   ],
                   "summary": "Update an SLO",
+                  "aliases": [
+                    "update-slo-op"
+                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106553,7 +106586,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "reset-slo-op",
+                  "name": "reset",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106585,6 +106618,9 @@
                     }
                   ],
                   "summary": "Reset an SLO",
+                  "aliases": [
+                    "reset-slo-op"
+                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106595,7 +106631,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "get-snapshot-op",
+                  "name": "get-snapshot",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106644,6 +106680,9 @@
                     }
                   ],
                   "summary": "Compute an SLO instance summary at a point in time",
+                  "aliases": [
+                    "get-snapshot-op"
+                  ],
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -106657,7 +106696,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "disable-slo-op",
+                  "name": "disable",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106689,6 +106728,9 @@
                     }
                   ],
                   "summary": "Disable an SLO",
+                  "aliases": [
+                    "disable-slo-op"
+                  ],
                   "intent": {
                     "requiresAuth": true
                   }
@@ -106699,7 +106741,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "enable-slo-op",
+                  "name": "enable",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106731,6 +106773,9 @@
                     }
                   ],
                   "summary": "Enable an SLO",
+                  "aliases": [
+                    "enable-slo-op"
+                  ],
                   "intent": {
                     "requiresAuth": true
                   }

@@ -18,11 +18,18 @@
  * client is the CLI. It maps each `namespace.action` to `stack kb <namespace>
  * <command>` and routes params/body to flags, reusing the shared mapper and
  * generator that also drive the Elasticsearch functional tests.
+ *
+ * Definitions reference upstream `@elastic/schemas` names (e.g. `slo.find_slos_op`).
+ * Each definition is loaded with a precomputed `cliPath` built by
+ * `resolveKbCommandNaming` (which `src/kb/register.ts` also uses), so scripts
+ * invoke the canonical CLI name (e.g. `stack kb slo list`) rather than the
+ * upstream name.
  */
 
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import { loadAllKbApis } from '../../src/kb/apis.ts'
+import { resolveKbCommandNaming } from '../../src/kb/aliases.ts'
 import { parseTestFile, shouldSkipServerlessProject, shouldSkipStackVersion, stackSinceFor } from './parser.ts'
 import stackSince from './stack-since.json' with { type: 'json' }
 import { generateScript, generateRunner, type RunnerScript } from './generator.ts'
@@ -85,7 +92,10 @@ const STREAM_IMPORT_PREAMBLE = [
   'CONTENT_PACK="$SCRIPT_DIR/../cli-ft-content-pack.zip"'
 ]
 
-const apis = await loadAllKbApis()
+const apis = (await loadAllKbApis()).map((def) => ({
+  ...def,
+  cliPath: [def.namespace, resolveKbCommandNaming(def.namespace, def.name).name],
+}))
 
 mkdirSync(OUT_DIR, { recursive: true })
 

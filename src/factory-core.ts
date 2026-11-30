@@ -76,6 +76,12 @@ export interface ParsedResult<T = unknown> {
  */
 export interface CommandConfig {
   name: string
+  /**
+   * Alternate names that invoke the same command. Each must be a valid command name,
+   * distinct from `name` and from the other aliases. Command policies match a leaf
+   * through any of its aliases as well as its canonical name.
+   */
+  aliases?: readonly string[]
   description: string
   options?: OptionDefinition[]
   positionalArg?: { name: string; description: string; required?: boolean }
@@ -170,7 +176,12 @@ export function isStubGroup (cmd: OpaqueCommandHandle): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * Returns true if `commandDotPath` is permitted under the given policy.
+ * Returns true if the command identified by `commandDotPath` is permitted under the given policy.
+ *
+ * Pass a list to identify a leaf by its canonical dot-path plus one dot-path per alias
+ * (e.g. `['stack.kb.slo.delete', 'stack.kb.slo.delete-slo-op']`); an entry matches the
+ * command when it matches any path in the list, so policies naming a legacy alias keep
+ * applying after a rename.
  *
  * Matching rules:
  * - No policy (or empty policy) → always allowed
@@ -180,16 +191,21 @@ export function isStubGroup (cmd: OpaqueCommandHandle): boolean {
  *   (e.g. `elasticsearch.*` matches `elasticsearch.search` but NOT `elasticsearch` itself)
  * - All other entries are exact matches
  */
-export function isCommandAllowed (commandDotPath: string, policy: CommandPolicy | undefined): boolean {
+export function isCommandAllowed (commandDotPath: string | readonly string[], policy: CommandPolicy | undefined): boolean {
   if (policy == null) return true
+  const paths: readonly string[] = typeof commandDotPath === 'string' ? [commandDotPath] : commandDotPath
 
-  function matches (pattern: string): boolean {
+  function matchesPath (path: string, pattern: string): boolean {
     if (pattern.endsWith('.*')) {
       const prefix = pattern.slice(0, -2)
-      return commandDotPath === prefix + '.' + commandDotPath.slice(prefix.length + 1) &&
-        commandDotPath.startsWith(prefix + '.')
+      return path === prefix + '.' + path.slice(prefix.length + 1) &&
+        path.startsWith(prefix + '.')
     }
-    return commandDotPath === pattern
+    return path === pattern
+  }
+
+  function matches (pattern: string): boolean {
+    return paths.some(path => matchesPath(path, pattern))
   }
 
   if (policy.profile != null) {
@@ -211,6 +227,8 @@ export function isCommandAllowed (commandDotPath: string, policy: CommandPolicy 
  * Walk the command tree and hide any commands the policy blocks.
  * Groups where every child is hidden are hidden too.
  * Stub groups (unloaded lazy namespaces) are never hidden.
+ * Leaves match through their canonical dot-path or any alias dot-path; groups match
+ * through their canonical dot-path only.
  * Call on the root program so dot-paths like `es.cat.health` are built correctly.
  */
 export function hideBlockedCommands (root: OpaqueCommandHandle, policy: CommandPolicy | undefined, prefix = ''): void {
@@ -222,7 +240,8 @@ export function hideBlockedCommands (root: OpaqueCommandHandle, policy: CommandP
       hideBlockedCommands(child, policy, path)
       if (subs.every(isHidden)) setHidden(child, true)
     } else if (!isStubGroup(child)) {
-      setHidden(child, !isCommandAllowed(path, policy))
+      const aliasPaths = child.aliases().map(alias => prefix ? `${prefix}.${alias}` : alias)
+      setHidden(child, !isCommandAllowed([path, ...aliasPaths], policy))
     }
   }
 }

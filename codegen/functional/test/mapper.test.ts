@@ -7,6 +7,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildActionMap, mapAction } from '../mapper.ts'
 import type { EsApiDefinition } from '../../../src/es/types.ts'
+import type { ApiActionDef } from '../types.ts'
+import { resolveKbCommandNaming } from '../../../src/kb/aliases.ts'
 
 const testDefs: EsApiDefinition[] = [
   {
@@ -173,5 +175,16 @@ describe('mapAction', () => {
     const result = mapAction('indices.create', { index: 'test' }, actionMap)
     assert.ok(result)
     assert.ok(!result.cliArgs.includes('--yes'))
+  })
+
+  it('maps a KB action to its canonical CLI name through cliPath', () => {
+    const def: ApiActionDef = {
+      namespace: 'slo',
+      name: 'find-slos-op',
+      method: 'GET',
+      cliPath: ['slo', resolveKbCommandNaming('slo', 'find-slos-op').name],
+    }
+    const result = mapAction('slo.find_slos_op', {}, buildActionMap([def]), ['stack', 'kb'])
+    assert.deepStrictEqual(result?.cliArgs, ['stack', 'kb', 'slo', 'list'])
   })
 })

@@ -556,8 +556,10 @@ function enforceCommandPolicy (cmd: Command, policy: CommandPolicy | undefined, 
   // commandPath returns e.g. "elastic elasticsearch search"; strip root program name and dot-join
   const parts = commandPath(cmd).split(' ')
   // if mounted under a root program (e.g. "elastic"), strip that first segment
-  const dotPath = (parts.length > 1 ? parts.slice(1) : parts).join('.')
-  if (!isCommandAllowed(dotPath, policy)) {
+  const segments = parts.length > 1 ? parts.slice(1) : parts
+  const dotPath = segments.join('.')
+  const aliasPaths = cmd.aliases().map(alias => [...segments.slice(0, -1), alias].join('.'))
+  if (!isCommandAllowed([dotPath, ...aliasPaths], policy)) {
     if (jsonFormat === true) {
       emitError(cmd, jsonFormat, {
         code: 'command_blocked',
@@ -740,6 +742,18 @@ async function renderResult (
  */
 export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
   validateName(config.name, 'command')
+  const aliases = config.aliases ?? []
+  const seenAliases = new Set<string>()
+  for (const alias of aliases) {
+    validateName(alias, 'command')
+    if (alias === config.name) {
+      throw new Error(`command ${JSON.stringify(config.name)}: alias ${JSON.stringify(alias)} duplicates the command name`)
+    }
+    if (seenAliases.has(alias)) {
+      throw new Error(`command ${JSON.stringify(config.name)}: duplicate alias ${JSON.stringify(alias)}`)
+    }
+    seenAliases.add(alias)
+  }
   validateOptions(config.options ?? [])
   validateInput(config.name, config.input)
   // --input-file is reserved when input is a schema; catch collision at definition time
@@ -748,6 +762,7 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
   }
 
   const cmd = new Command(config.name)
+  if (aliases.length > 0) cmd.aliases([...aliases])
   cmd.description(config.description)
   configureErrorOutput(cmd)
   cmd.configureOutput({
