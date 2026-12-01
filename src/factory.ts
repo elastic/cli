@@ -610,7 +610,11 @@ async function validateAgainstSchema (
     validationSchema = { ...schema, properties: props }
   }
 
-  const result = validateWithJsonSchema(validationSchema, merged.input)
+  // validateWithJsonSchema reads null as "no input" (an empty config file parses to null), so a JSON null
+  // would pass a schema whose fields are all optional and silently drop what else the user gave.
+  const result: ReturnType<typeof validateWithJsonSchema> = merged.input === null
+    ? { success: false, errors: [{ code: 'type', path: '(root)', path_array: [], message: 'must be object' }] }
+    : validateWithJsonSchema(validationSchema, merged.input)
 
   if (!result.success) {
     if (jsonFormat === true) {
@@ -884,9 +888,12 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       ? (cmd.processedArgs[0] as string | undefined)
       : undefined
     const toInput = config.positionalArg?.toInput
-    if (merged !== undefined && positionalValue !== undefined && toInput != null) {
-      const given = typeof merged.input === 'object' && merged.input !== null ? merged.input : {}
-      merged.input = { ...toInput(positionalValue), ...given }
+    // Only an absent or object input takes the positional's fields; any other root (null, 42, [], ...) stays
+    // as given so the schema rejects it rather than a request going out for something the user never wrote.
+    const root = merged?.input
+    if (merged !== undefined && positionalValue !== undefined && toInput != null &&
+      (root === undefined || (typeof root === 'object' && root !== null && !Array.isArray(root)))) {
+      merged.input = { ...toInput(positionalValue), ...root }
     }
 
     const resolvedConfig = getResolvedConfig()

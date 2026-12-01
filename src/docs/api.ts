@@ -22,7 +22,7 @@ const nonBlank = { type: 'string', pattern: '\\S' }
 // (elasticsearch and elasticsearch-serverless share most of theirs), so a lookup across APIs could only guess.
 const api = { ...nonBlank, description: "API key, e.g. 'elasticsearch' or 'kibana'. `elastic docs api list` lists the keys." }
 // Not --version: `elastic --version` prints the CLI's own version.
-const apiVersion = { type: 'string', description: "API version: 'main' or a major such as '9'. Without it, the current version is used." }
+const apiVersion = { ...nonBlank, description: "API version: 'main' or a major such as '9'. Without it, the current version is used." }
 
 interface Operation { api: string; title: string; url: string; method: string; path: string; operationId: string; deprecated?: boolean }
 /** The path of one API's operations, with the key encoded into one segment. */
@@ -162,7 +162,7 @@ export function createApiListCommand (deps: ApiDeps = defaultDeps): OpaqueComman
     properties: {
       api: { ...nonBlank, description: "API key, e.g. 'elasticsearch'. Omit to list every API." },
       api_version: apiVersion,
-      group: { type: 'string', description: "List the operations of this group, e.g. 'cluster'. Without it, the API's groups are counted." },
+      group: { ...nonBlank, description: "List the operations of this group, e.g. 'cluster'. Without it, the API's groups are counted." },
       page: { type: 'integer', minimum: 1, description: 'Page of a group listing' },
       size: { type: 'integer', minimum: 1, maximum: 50, description: 'Operations per page of a group listing (default 10)' },
     },

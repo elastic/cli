@@ -285,6 +285,11 @@ describe('docs api commands', () => {
       ['list with --page but no --group', createApiListCommand, ['elasticsearch', '--page', '2']],
       ['list with a blank api', createApiListCommand, [' ']],
       ['list with a blank --api', createApiListCommand, ['--api', '']],
+      ['list with a blank --group', createApiListCommand, ['elasticsearch', '--group', '']],
+      ['list with a whitespace --group', createApiListCommand, ['elasticsearch', '--group', '  ']],
+      ['list with a blank --api-version', createApiListCommand, ['elasticsearch', '--api-version', '']],
+      ['search with a blank --api-version', createApiSearchCommand, ['x', '--api', 'elasticsearch', '--api-version', ' ']],
+      ['get with a blank --api-version', createApiGetCommand, ['cluster-health', '--api', 'elasticsearch', '--api-version', '']],
       ['get with --version, the CLI\'s own flag', createApiGetCommand, ['cluster-health', '--api', 'elasticsearch', '--version', '9']],
     ] as const) {
       it(`rejects ${name}${mode} without calling the server`, async () => {

@@ -123266,7 +123266,13 @@
                   "name": "api-version",
                   "type": "string",
                   "required": false,
-                  "summary": "API version: 'main' or a major such as '9'. Without it, the current version is used."
+                  "summary": "API version: 'main' or a major such as '9'. Without it, the current version is used.",
+                  "validations": [
+                    {
+                      "kind": "regex",
+                      "pattern": "\\S"
+                    }
+                  ]
                 },
                 {
                   "role": "flag",
@@ -123368,7 +123374,13 @@
                   "name": "api-version",
                   "type": "string",
                   "required": false,
-                  "summary": "API version: 'main' or a major such as '9'. Without it, the current version is used."
+                  "summary": "API version: 'main' or a major such as '9'. Without it, the current version is used.",
+                  "validations": [
+                    {
+                      "kind": "regex",
+                      "pattern": "\\S"
+                    }
+                  ]
                 },
                 {
                   "role": "flag",
@@ -123415,14 +123427,26 @@
                   "name": "api-version",
                   "type": "string",
                   "required": false,
-                  "summary": "API version: 'main' or a major such as '9'. Without it, the current version is used."
+                  "summary": "API version: 'main' or a major such as '9'. Without it, the current version is used.",
+                  "validations": [
+                    {
+                      "kind": "regex",
+                      "pattern": "\\S"
+                    }
+                  ]
                 },
                 {
                   "role": "flag",
                   "name": "group",
                   "type": "string",
                   "required": false,
-                  "summary": "List the operations of this group, e.g. 'cluster'. Without it, the API's groups are counted."
+                  "summary": "List the operations of this group, e.g. 'cluster'. Without it, the API's groups are counted.",
+                  "validations": [
+                    {
+                      "kind": "regex",
+                      "pattern": "\\S"
+                    }
+                  ]
                 },
                 {
                   "role": "flag",
