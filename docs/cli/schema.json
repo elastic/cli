@@ -123257,7 +123257,7 @@
                   "validations": [
                     {
                       "kind": "regex",
-                      "pattern": "\\S"
+                      "pattern": "^(?!\\.\\.?$)[\\s\\S]*\\S"
                     }
                   ]
                 },
@@ -123352,7 +123352,7 @@
                   "validations": [
                     {
                       "kind": "regex",
-                      "pattern": "\\S"
+                      "pattern": "^(?!\\.\\.?$)[\\s\\S]*\\S"
                     }
                   ]
                 },
@@ -123365,7 +123365,7 @@
                   "validations": [
                     {
                       "kind": "regex",
-                      "pattern": "\\S"
+                      "pattern": "^(?!\\.\\.?$)[\\s\\S]*\\S"
                     }
                   ]
                 },
@@ -123418,7 +123418,7 @@
                   "validations": [
                     {
                       "kind": "regex",
-                      "pattern": "\\S"
+                      "pattern": "^(?!\\.\\.?$)[\\s\\S]*\\S"
                     }
                   ]
                 },

@@ -70,10 +70,12 @@ describe('docsApi', () => {
   })
 })
 
-async function run (cmd: OpaqueCommandHandle, argv: string[], stdin = ''): Promise<{ stdout: string; exitCode: number }> {
+async function run (cmd: OpaqueCommandHandle, argv: string[], stdin = ''): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const restoreStdin = _testSetStdinReader(() => stdin)
   cmd.exitOverride()
-  cmd.configureOutput({ writeOut: () => {}, writeErr: () => {} })
+  // Error output, such as the --json error object, goes through Commander's writeErr.
+  const errors: string[] = []
+  cmd.configureOutput({ writeOut: () => {}, writeErr: (s) => { errors.push(s) } })
   let thrown = false
   const captured = await captureDuring(async () => {
     try {
@@ -85,7 +87,7 @@ async function run (cmd: OpaqueCommandHandle, argv: string[], stdin = ''): Promi
   }).finally(restoreStdin)
   const exitCode = thrown ? 1 : Number(process.exitCode ?? 0)
   process.exitCode = 0
-  return { stdout: captured.stdout.join(''), exitCode }
+  return { stdout: captured.stdout.join(''), stderr: captured.stderr.join('') + errors.join(''), exitCode }
 }
 
 /** Answers each call with the next reply; the last one repeats. */
@@ -291,6 +293,14 @@ describe('docs api commands', () => {
       ['search with a blank --api-version', createApiSearchCommand, ['x', '--api', 'elasticsearch', '--api-version', ' ']],
       ['get with a blank --api-version', createApiGetCommand, ['cluster-health', '--api', 'elasticsearch', '--api-version', '']],
       ['get with --version, the CLI\'s own flag', createApiGetCommand, ['cluster-health', '--api', 'elasticsearch', '--version', '9']],
+      // `.` and `..` survive encodeURIComponent and URL parsing resolves them, leaving the intended route.
+      ['list with the api ..', createApiListCommand, ['..']],
+      ['list with the api .', createApiListCommand, ['.']],
+      ['list with --api ..', createApiListCommand, ['--api', '..']],
+      ['search with --api ..', createApiSearchCommand, ['x', '--api', '..']],
+      ['get with the operation id ..', createApiGetCommand, ['..', '--api', 'elasticsearch']],
+      ['get with --operation-id .', createApiGetCommand, ['--operation-id', '.', '--api', 'elasticsearch']],
+      ['get with --api ..', createApiGetCommand, ['cluster-health', '--api', '..']],
     ] as const) {
       it(`rejects ${name}${mode} without calling the server`, async () => {
         const { deps, calls } = fake({})
@@ -319,6 +329,22 @@ describe('docs api commands', () => {
     assert.equal(exitCode, 0)
     assert.equal(calls[0]?.path, '/apis/elasticsearch/operations/cluster-health')
   })
+
+  // --no-validate skips the schema; the path encoding still refuses a dot segment before any request.
+  for (const [name, create, argv] of [
+    ['list', createApiListCommand, ['..']],
+    ['get', createApiGetCommand, ['..', '--api', 'elasticsearch']],
+  ] as const) {
+    it(`${name} with a dot segment and --no-validate fails with input_error without calling the server`, async () => {
+      const { deps, calls } = fake({})
+      const cmd = create(deps)
+      cmd.option('--json')
+      const { stderr, exitCode } = await run(cmd, [...argv, '--no-validate', '--json'])
+      assert.equal(exitCode, 1)
+      assert.equal(calls.length, 0)
+      assert.equal(JSON.parse(stderr).error.code, 'input_error')
+    })
+  }
 
   it('accepts a valid query under --dry-run without calling the server', async () => {
     const { deps, calls } = fake({})

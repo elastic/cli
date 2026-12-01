@@ -6,6 +6,7 @@
 import { defineCommand, defineGroup } from '../factory.ts'
 import type { OpaqueCommandHandle, JsonValue } from '../factory.ts'
 import { docsApi } from './client.ts'
+import { encodePathParam } from '../lib/path-encoding.ts'
 
 /** Injectable dependencies for the `docs api` commands. */
 export interface ApiDeps {
@@ -18,16 +19,20 @@ const defaultDeps: ApiDeps = { docsApi }
 // toKebabCase turns them into flags.
 // A value that is more than whitespace.
 const nonBlank = { type: 'string', pattern: '\\S' }
+// A value sent as one path segment: non-blank, and not `.` or `..`. encodeURIComponent keeps those and URL parsing
+// resolves them out of the path, so they would reach another route. One pattern, so --dry-run fails as a real run
+// would and the rule shows in the CLI schema, which carries regex validations only.
+const pathSegment = { type: 'string', pattern: '^(?!\\.\\.?$)[\\s\\S]*\\S' }
 // Every operation lookup names its API: most operation ids and many routes exist in several APIs
 // (elasticsearch and elasticsearch-serverless share most of theirs), so a lookup across APIs could only guess.
-const api = { ...nonBlank, description: "API key, e.g. 'elasticsearch' or 'kibana'. `elastic docs api list` lists the keys." }
+const api = { ...pathSegment, description: "API key, e.g. 'elasticsearch' or 'kibana'. `elastic docs api list` lists the keys." }
 // Not --version: `elastic --version` prints the CLI's own version.
 const apiVersion = { ...nonBlank, description: "API version: 'main' or a major such as '9'. Without it, the current version is used." }
 
 interface Operation { api: string; title: string; url: string; method: string; path: string; operationId: string; deprecated?: boolean }
 /** The path of one API's operations, with the key encoded into one segment. */
 function operationsOf (key: unknown): string {
-  return `/apis/${encodeURIComponent(String(key))}/operations`
+  return `/apis/${encodePathParam(String(key))}/operations`
 }
 
 interface Field { path: string; type: string; location: string; description: string }
@@ -69,7 +74,9 @@ function apiCommand (config: ApiCommandConfig, deps: ApiDeps): OpaqueCommandHand
       try {
         return await config.request(params, deps.docsApi) as JsonValue
       } catch (err) {
-        return { error: { code: 'docs_error', message: err instanceof Error ? err.message : String(err) } }
+        // encodePathParam refuses a dot segment with input_error, which only --no-validate lets through.
+        const code = (err as { code?: unknown }).code === 'input_error' ? 'input_error' : 'docs_error'
+        return { error: { code, message: err instanceof Error ? err.message : String(err) } }
       }
     },
     formatOutput: (result: JsonValue): string => {
@@ -117,7 +124,7 @@ export function createApiGetCommand (deps: ApiDeps = defaultDeps): OpaqueCommand
     description: 'Get one operation from the Elastic REST API reference, with its parameters and fields',
     properties: {
       endpoint: { ...nonBlank, description: "A route as you would call it, e.g. 'GET /my-index/_search'" },
-      operation_id: { ...nonBlank, description: "The OpenAPI operation id, e.g. 'cluster-health'" },
+      operation_id: { ...pathSegment, description: "The OpenAPI operation id, e.g. 'cluster-health'" },
       api,
       api_version: apiVersion,
       include_body: { type: 'boolean', description: 'Include the page body' },
@@ -129,7 +136,7 @@ export function createApiGetCommand (deps: ApiDeps = defaultDeps): OpaqueCommand
     fromArg: (arg) => (arg.includes('/') ? { endpoint: arg } : { operation_id: arg }),
     request: async ({ endpoint, operation_id: operationId, api: key, api_version: ver, include_body: includeBody }, call) => {
       if (operationId != null) {
-        return call(`${operationsOf(key)}/${encodeURIComponent(String(operationId))}`, { version: ver, include_body: includeBody })
+        return call(`${operationsOf(key)}/${encodePathParam(String(operationId))}`, { version: ver, include_body: includeBody })
       }
       // Inside one API, a route made only of parameters, such as /{index}, can still serve several operations:
       // the full view returns them with their fields, best route first.
@@ -160,7 +167,7 @@ export function createApiListCommand (deps: ApiDeps = defaultDeps): OpaqueComman
     name: 'list',
     description: 'List the Elastic REST APIs, the groups of one API, or the operations of one group',
     properties: {
-      api: { ...nonBlank, description: "API key, e.g. 'elasticsearch'. Omit to list every API." },
+      api: { ...pathSegment, description: "API key, e.g. 'elasticsearch'. Omit to list every API." },
       api_version: apiVersion,
       group: { ...nonBlank, description: "List the operations of this group, e.g. 'cluster'. Without it, the API's groups are counted." },
       page: { type: 'integer', minimum: 1, description: 'Page of a group listing' },
@@ -171,7 +178,7 @@ export function createApiListCommand (deps: ApiDeps = defaultDeps): OpaqueComman
     fromArg: (key) => ({ api: key }),
     request: async ({ api: key, group, api_version: ver, page, size }, call) => {
       if (key == null) return call('/apis', {})
-      if (group == null) return call(`/apis/${encodeURIComponent(String(key))}/groups`, { version: ver })
+      if (group == null) return call(`/apis/${encodePathParam(String(key))}/groups`, { version: ver })
       return call(operationsOf(key), { version: ver, group, page, size })
     },
     format: (reply) => {
