@@ -70,7 +70,7 @@
     "ajv": "^8.0.0",
     "cli-table3": "^0.6.5",
     "commander": "^15.0.0",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.2",
     "csv-parse": "^7.0.2",
     "marked": "^18.0.0",
     "yaml": "^2.8.3"
