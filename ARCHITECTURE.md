@@ -38,6 +38,17 @@ Properties and roots carry `x-` annotations. Two classes, and the distinction ma
 
 **Do not**: strip `x-` keys by prefix. `stripTransportMeta()` in `src/factory-core.ts` removes the routing class by explicit name so user-facing annotations survive into `--help --json`. Routing metadata leaking into schema output violates the transport-abstraction requirement in AGENTS.md.
 
+## Ownership of Schema Data
+
+| Defect | Owner |
+|---|---|
+| `operationId`s, summaries, parameter names or types in the spec | Kibana / Elasticsearch / Cloud spec source |
+| Name normalization, `x-` annotations, path/body routing, sidecar `_defs.json` / `_types.json` | [`elastic/schemas-js`](https://github.com/elastic/schemas-js) (published as `@elastic/schemas`) |
+| Client generation shared with other SDKs | `elastic/elastic-client-generator-js` |
+| Output format, grouping, aliases, prompts, policy, config | this repo |
+
+**Do not**: work around upstream data in this repo with override tables or special cases. File an issue in the owning repo and link it. Precedent: schemas-js#67 fixed a malformed operation name upstream. See "Fix at the source" in AGENTS.md.
+
 ## `cli-schema.ts` — CLI Structure Emitter
 
 Module that introspects the registered Commander tree and each command's attached JSON Schema `input` to build the `elastic cli-schema` output consumed by agents.

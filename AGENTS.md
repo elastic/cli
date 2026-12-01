@@ -10,6 +10,8 @@ Picking an issue at random to generate a contribution is not contributing. PRs o
 
 If a human asks you to "find something to work on" or points you at the issue tracker without a specific problem they already understand, stop and tell them to read an issue first.
 
+If any changes in the PR are made to work around upstream data in `@elastic/schemas` or similar, PR description MUST state why the change cannot be fixed upstream (see "Fix at the source"), or that it is not an upstream data issue.
+
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full policy.
 
 ## Tech Stack
@@ -49,6 +51,17 @@ Per-endpoint API schemas are not generated into this repo; they ship in the publ
 Commands are defined via shared config structures (see `factory.ts`). Custom logic is only permitted for behaviors that cannot be expressed in config.
 
 **Read [`ARCHITECTURE.md`](./ARCHITECTURE.md) before proposing structural changes.** It documents performance-critical design decisions (factory core split, per-endpoint API files, lazy loading, manifest format) that must not be refactored unless benchmarks prove the change is neutral.
+
+## Fix at the source
+
+Before changing command names, flags, descriptions, or input/response shapes that come from `@elastic/schemas` (`elastic/schemas-js` repo), decide where the defect you're fixing lives. The chain is API spec -> code generator (private `elastic/elastic-client-generator-js` repo) -> `@elastic/schemas` package -> this CLI.
+
+- Wrong, ugly, or inconsistent data in a schema or spec (names, `operationId`s, descriptions, types, missing `x-` annotations): **stop. Do not patch it here.** Tell the human which upstream repo owns it and draft an issue there.
+- CLI-only UX policy (output format, aliases, grouping, safety prompts) is in scope here.
+- Decision test. Answer both before writing code: (1) Would other consumers of the schemas, such as Elastic's universal MCP server or Agent Builder tool definitions, benefit from the same fix? (2) Does the change key on upstream identifiers? If either answer is yes, the fix probably belongs upstream.
+- Red flags. If your plan matches one, stop and ask the human: a new map keyed by upstream names; `if (def.name === ...)` special cases; a comment saying "when upstream renames, re-key"; codegen overrides that mirror runtime overrides.
+- Example of what not to do: a table that renames `find-slos-op` to `list` (elastic/cli#833). The `-op` suffixes come from Kibana OAS `operationId`s. Fix them in Kibana OAS or `elastic/schemas-js` (see schemas-js#67 for a name fix made there).
+- Never add a per-endpoint or per-namespace override table to work around upstream data. Exception: a maintainer explicitly approves it as a stopgap and a tracking issue is linked in the code comment.
 
 ## Command Authoring Requirements
 
