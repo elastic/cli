@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline'
 import assert from 'node:assert/strict'
 import { getResolvedConfig } from './config/store.ts'
 import { extractSchemaArgs, validateSchemaArgs } from './lib/json-schema-args.ts'
+import { isPlainObject } from './lib/type-guards.ts'
 import type { SchemaArgDefinition } from './lib/json-schema-args.ts'
 import { pickFields, parseFieldList, applyTemplate, TemplateAgainstPrimitiveError } from './lib/output-transform.ts'
 import { validateName, hasGlobalJsonFlag, configureErrorOutput, commandPath, isCommandAllowed, stripTransportMeta } from './factory-core.ts'
@@ -552,8 +553,10 @@ function mergeFlagsIntoInput (
     cliInput[positionalKey] = positionalInput
   }
 
-  if (Object.keys(cliInput).length > 0) {
-    inputValue = { ...(inputValue as Record<string, unknown> ?? {}), ...cliInput }
+  // Flags merge into an absent or object root only. Any other root (null, 42, [], ...) stays as given so
+  // validation rejects it; merging would turn it into an object that passes and sends a request.
+  if (Object.keys(cliInput).length > 0 && (inputValue === undefined || isPlainObject(inputValue))) {
+    inputValue = { ...inputValue, ...cliInput }
   }
 
   // always validate against the schema, even when no input was provided,
@@ -888,12 +891,11 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       ? (cmd.processedArgs[0] as string | undefined)
       : undefined
     const toInput = config.positionalArg?.toInput
-    // Only an absent or object input takes the positional's fields; any other root (null, 42, [], ...) stays
-    // as given so the schema rejects it rather than a request going out for something the user never wrote.
-    const root = merged?.input
-    if (merged !== undefined && positionalValue !== undefined && toInput != null &&
-      (root === undefined || (typeof root === 'object' && root !== null && !Array.isArray(root)))) {
-      merged.input = { ...toInput(positionalValue), ...root }
+    // Only an object input takes the positional's fields (mergeFlagsIntoInput turns no input into {}); any other
+    // root (null, 42, [], ...) stays as given so the schema rejects it rather than a request going out for
+    // something the user never wrote.
+    if (merged !== undefined && positionalValue !== undefined && toInput != null && isPlainObject(merged.input)) {
+      merged.input = { ...toInput(positionalValue), ...merged.input }
     }
 
     const resolvedConfig = getResolvedConfig()

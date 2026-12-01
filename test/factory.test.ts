@@ -296,7 +296,8 @@ describe('defineCommand', () => {
       // Only an object can take the positional's fields; any other root is left for the schema to reject.
       for (const root of ['null', '42', 'true', '[]', '["x"]', '"text"']) {
         it(`rejects the JSON root ${root} instead of turning it into an object, also under --dry-run`, async () => {
-          for (const extra of [[], ['--dry-run']]) {
+          // Flags must not rescue it either: they would otherwise merge into a fresh object.
+          for (const extra of [[], ['--dry-run'], ['--query', 'flag'], ['--query', 'flag', '--dry-run']]) {
             const { received, failed } = await run(['positional', ...extra], root)
             assert.equal(failed, true, `${root} ${extra.join(' ')}`)
             assert.equal(received.length, 0)
@@ -330,6 +331,12 @@ describe('defineCommand', () => {
           assert.equal(failed, true, extra.join(' '))
           assert.equal(received.length, 0)
         }
+      })
+
+      it('still merges flags into a JSON object', async () => {
+        const { received, failed } = await run(['--query', 'flag'], '{"query":1}')
+        assert.equal(failed, false)
+        assert.deepEqual(received[0]?.input, { query: 'flag' })
       })
 
       it('fails validation without the value, also under --dry-run, before the handler runs', async () => {

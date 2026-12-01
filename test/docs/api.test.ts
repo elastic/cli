@@ -301,6 +301,25 @@ describe('docs api commands', () => {
     }
   }
 
+  // A flag must not turn a JSON root that is not an object into a valid input.
+  for (const root of ['null', '42', 'true', '[]', '"x"']) {
+    for (const dryRun of [[], ['--dry-run']]) {
+      it(`rejects the JSON root ${root} given with --api${dryRun.length > 0 ? ' under --dry-run' : ''}`, async () => {
+        const { deps, calls } = fake({})
+        const { exitCode } = await run(createApiGetCommand(deps), ['cluster-health', '--api', 'elasticsearch', ...dryRun], root)
+        assert.equal(exitCode, 1)
+        assert.equal(calls.length, 0)
+      })
+    }
+  }
+
+  it('still merges --api into a JSON object', async () => {
+    const { deps, calls } = fake({ operation: {}, versions: [], fields: [] })
+    const { exitCode } = await run(createApiGetCommand(deps), ['--api', 'elasticsearch'], '{"operation_id":"cluster-health"}')
+    assert.equal(exitCode, 0)
+    assert.equal(calls[0]?.path, '/apis/elasticsearch/operations/cluster-health')
+  })
+
   it('accepts a valid query under --dry-run without calling the server', async () => {
     const { deps, calls } = fake({})
     const { exitCode } = await run(createApiGetCommand(deps), ['GET /_cluster/health', '--api', 'elasticsearch', '--dry-run'])
