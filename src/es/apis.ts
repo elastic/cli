@@ -58,10 +58,33 @@ export async function loadEsApisInFile (namespaceFile: string): Promise<EsApiDef
     if (!Array.isArray(arr)) {
       throw new Error(`internal error: ${namespaceFile}.js did not export ${exportKey}`)
     }
-    return Promise.all((arr as EsApiDefinition[]).map(resolveDefinition))
+    return Promise.all((arr as EsApiDefinition[]).map(async (def) => {
+      return resolveDefinition(await attachMissingRequestSchema(namespaceFile, def))
+    }))
   })()
   moduleCache.set(namespaceFile, cached)
   return cached
+}
+
+/**
+ * The tool definition for `cluster.stats` ships without `input` because an
+ * optional path param is not on the selected URL. The request schema is still
+ * published next to it, and that schema has the query params (`filter_path`,
+ * `human`, `timeout`).
+ */
+async function attachMissingRequestSchema (namespaceFile: string, def: EsApiDefinition): Promise<EsApiDefinition> {
+  if (def.input != null) return def
+  try {
+    const input = await requireSchemaModule<Record<string, unknown>>(
+      `@elastic/schemas/es/json/${namespaceFile}.request.json`,
+    )
+    if (input == null || typeof input !== 'object' || Array.isArray(input) || input['properties'] == null) return def
+    return { ...def, input }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code === 'MODULE_NOT_FOUND' || code === 'ERR_MODULE_NOT_FOUND') return def
+    throw err
+  }
 }
 
 /** Locates a single `EsApiDefinition` by its manifest entry. */
