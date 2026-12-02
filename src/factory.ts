@@ -599,12 +599,23 @@ async function validateAgainstSchema (
       merged.sortParsedKeys.has(a.schemaKey) ||
       (a.foundIn === 'body' && (a.type === 'object' || a.type === 'array'))
   )
-  if (relaxFields.length > 0 && typeof schema['properties'] === 'object') {
+  // Cat `h` and `s` are a comma-separated list, and the published enum drops
+  // the spec aliases (`s`, `dpr`, `mb`). Keep the string and check that it is
+  // a string or a list of strings.
+  const columnLists = schemaArgs.filter((a) => a.description.startsWith('Comma-separated list of column names'))
+  if ((relaxFields.length > 0 || columnLists.length > 0) && typeof schema['properties'] === 'object') {
     const props = { ...(schema['properties'] as Record<string, unknown>) }
     for (const f of relaxFields) {
       if (f.schemaKey in props) {
         // Accept any value for these relaxed fields
         props[f.schemaKey] = {}
+      }
+    }
+    for (const f of columnLists) {
+      if (f.schemaKey in props) {
+        props[f.schemaKey] = {
+          anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+        }
       }
     }
     validationSchema = { ...schema, properties: props }
