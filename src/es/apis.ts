@@ -91,7 +91,7 @@ async function attachMissingRequestSchema (namespaceFile: string, def: EsApiDefi
 export async function loadEsApi (meta: EsApiMeta): Promise<EsApiDefinition> {
   const defs = await loadEsApisInFile(meta.namespaceFile)
   const found = defs.find(
-    (d) => d.name === meta.name && (d.namespace ?? null) === meta.namespace
+    (d) => d.name === meta.name && (d.namespace ?? null) === (meta.namespace ?? null)
   )
   if (found == null) {
     const label = meta.namespace != null ? `${meta.namespace} ${meta.name}` : meta.name
