@@ -152,6 +152,77 @@ function deduplicateUnionErrors (errors: ValidationError[]): ValidationError[] {
   )
 }
 
+interface SchemaNode {
+  type?: string | string[]
+  const?: unknown
+  enum?: unknown[]
+  anyOf?: SchemaNode[]
+  oneOf?: SchemaNode[]
+  $ref?: string
+}
+
+/** Follows same-document `$ref`s. External refs are left as-is. */
+function derefNode (root: Record<string, unknown>, node: SchemaNode, seen: Set<string>): SchemaNode {
+  const ref = node.$ref
+  if (typeof ref !== 'string' || !ref.startsWith('#/$defs/')) return node
+  if (seen.has(ref)) return node
+  const defs = root['$defs']
+  if (defs == null || typeof defs !== 'object') return node
+  const target = (defs as Record<string, SchemaNode>)[ref.slice('#/$defs/'.length)]
+  if (target == null || typeof target !== 'object') return node
+  seen.add(ref)
+  return derefNode(root, target, seen)
+}
+
+/** What a schema node (and its union branches) accepts. */
+function unionKinds (
+  root: Record<string, unknown>,
+  node: SchemaNode,
+  seen: Set<string>,
+): { number: boolean, enum: boolean, freeString: boolean } {
+  const resolved = derefNode(root, node, seen)
+  const variants = resolved.anyOf ?? resolved.oneOf
+  if (variants != null && variants.length > 0) {
+    const acc = { number: false, enum: false, freeString: false }
+    for (const variant of variants) {
+      const part = unionKinds(root, variant, seen)
+      acc.number = acc.number || part.number
+      acc.enum = acc.enum || part.enum
+      acc.freeString = acc.freeString || part.freeString
+    }
+    return acc
+  }
+  const rawType = Array.isArray(resolved.type) ? resolved.type[0] : resolved.type
+  if (rawType === 'number' || rawType === 'integer' || typeof resolved.const === 'number') {
+    return { number: true, enum: false, freeString: false }
+  }
+  if (Array.isArray(resolved.enum) && resolved.enum.length > 0) {
+    return { number: false, enum: true, freeString: false }
+  }
+  if (rawType === 'string') return { number: false, enum: false, freeString: true }
+  return { number: false, enum: false, freeString: false }
+}
+
+// No leading zeros, no exponent. "01" and "1e2" stay strings.
+const CANONICAL_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/
+
+/**
+ * Turns a numeric string into a number when the property is a number-or-enum
+ * union (`slices`, `wait_for_active_shards`). A free string branch is left
+ * alone, so an index named "5" stays a string.
+ */
+function coerceNumericEnumUnions (schema: Record<string, unknown>, data: Record<string, unknown>): void {
+  const props = schema['properties']
+  if (props == null || typeof props !== 'object') return
+  for (const [key, prop] of Object.entries(props as Record<string, SchemaNode>)) {
+    const value = data[key]
+    if (typeof value !== 'string' || !CANONICAL_NUMBER.test(value)) continue
+    if (prop == null || typeof prop !== 'object') continue
+    const kinds = unionKinds(schema, prop, new Set())
+    if (kinds.number && kinds.enum && !kinds.freeString) data[key] = Number(value)
+  }
+}
+
 /**
  * Validates `input` against a JSON Schema object.
  *
@@ -172,6 +243,9 @@ export function validateWithJsonSchema (
 
   // deep-clone input so defaults don't mutate the original object
   const data = JSON.parse(JSON.stringify(input ?? {})) as Record<string, unknown>
+  if (data != null && typeof data === 'object' && !Array.isArray(data)) {
+    coerceNumericEnumUnions(compilable, data)
+  }
 
   const ajv = getAjv()
   let validate: ValidateFunction
