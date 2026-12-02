@@ -253,7 +253,7 @@ describe('defineCommand', () => {
         const cmd = defineCommand({
           name: 'search',
           description: 'Search docs',
-          input: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'], additionalProperties: false },
+          input: { type: 'object', properties: { query: { type: 'string' }, topic: { type: 'string' } }, required: ['query'], additionalProperties: false },
           positionalArg: { name: 'query', description: 'Search query', required: false, toInput: (query) => ({ query }) },
           handler: (parsed) => { received.push(parsed); return {} },
         })
@@ -283,21 +283,30 @@ describe('defineCommand', () => {
         assert.deepEqual(received[0]?.input, { query: 'ingest pipelines' })
       })
 
-      it('lets an explicit flag win over the positional value', async () => {
-        const { received } = await run(['positional', '--query', 'flag'])
-        assert.deepEqual(received[0]?.input, { query: 'flag' })
+      // Like inputKey: a silent precedence between the two is easy to miss.
+      it('errors when the positional and a flag fill the same field, also under --dry-run', async () => {
+        for (const extra of [[], ['--dry-run']]) {
+          const { received, failed } = await run(['positional', '--query', 'flag', ...extra])
+          assert.equal(failed, true, extra.join(' '))
+          assert.equal(received.length, 0)
+        }
       })
 
-      it('lets JSON input win over the positional value', async () => {
-        const { received } = await run(['positional'], '{"query":"json"}')
-        assert.deepEqual(received[0]?.input, { query: 'json' })
+      it('merges the positional with flags for other fields', async () => {
+        const { received } = await run(['positional', '--topic', 'flag'])
+        assert.deepEqual(received[0]?.input, { query: 'positional', topic: 'flag' })
+      })
+
+      it('lets the positional win over JSON input, like a flag', async () => {
+        const { received } = await run(['positional'], '{"query":"json","topic":"json"}')
+        assert.deepEqual(received[0]?.input, { query: 'positional', topic: 'json' })
       })
 
       // Only an object can take the positional's fields; any other root is left for the schema to reject.
       for (const root of ['null', '42', 'true', '[]', '["x"]', '"text"']) {
         it(`rejects the JSON root ${root} instead of turning it into an object, also under --dry-run`, async () => {
           // Flags must not rescue it either: they would otherwise merge into a fresh object.
-          for (const extra of [[], ['--dry-run'], ['--query', 'flag'], ['--query', 'flag', '--dry-run']]) {
+          for (const extra of [[], ['--dry-run'], ['--topic', 'flag'], ['--topic', 'flag', '--dry-run']]) {
             const { received, failed } = await run(['positional', ...extra], root)
             assert.equal(failed, true, `${root} ${extra.join(' ')}`)
             assert.equal(received.length, 0)
@@ -346,6 +355,46 @@ describe('defineCommand', () => {
           assert.equal(received.length, 0)
         }
       })
+    })
+
+    // Only commands whose positional fills input fields are strict about the JSON root (#825 review).
+    describe('without a positional that fills input', () => {
+      async function runPlain (argv: string[], stdin: string): Promise<{ received: ParsedResult[]; failed: boolean }> {
+        const received: ParsedResult[] = []
+        const restore = _testSetStdinReader(() => stdin)
+        let failed = false
+        try {
+          const cmd = defineCommand({
+            name: 'create',
+            description: 'Create',
+            input: { type: 'object', properties: { name: { type: 'string' } }, additionalProperties: false },
+            handler: (parsed) => { received.push(parsed); return {} },
+          })
+          cmd.exitOverride()
+          cmd.configureOutput({ writeOut: () => {}, writeErr: () => {} })
+          await cmd.parseAsync(argv, { from: 'user' })
+        } catch {
+          failed = true
+        } finally {
+          restore()
+          process.exitCode = 0
+        }
+        return { received, failed }
+      }
+
+      it('still reads a null JSON root as no input', async () => {
+        const { received, failed } = await runPlain([], 'null')
+        assert.equal(failed, false)
+        assert.deepEqual(received[0]?.input, {})
+      })
+
+      for (const root of ['null', '42', 'true', '[]']) {
+        it(`still merges flags into the JSON root ${root}`, async () => {
+          const { received, failed } = await runPlain(['--name', 'x'], root)
+          assert.equal(failed, false)
+          assert.deepEqual(received[0]?.input, { name: 'x' })
+        })
+      }
     })
 
     describe('with inputKey', () => {

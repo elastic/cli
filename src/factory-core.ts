@@ -91,7 +91,7 @@ export interface CommandConfig {
     /**
      * Maps the positional value onto schema input fields before validation, for a value that can fill
      * different fields, so the schema can require them and `--dry-run` rejects what a real run would.
-     * Flags and JSON input win over the fields it sets.
+     * Like `inputKey`, the fields win over JSON input, and also giving one of them as a flag is an error.
      */
     toInput?: (value: string) => Record<string, unknown>
   }

@@ -26,6 +26,12 @@ describe('docsApi', () => {
     return calls
   }
 
+  it('adds no query string when there are no params', async () => {
+    const calls = install(JSON.stringify({ apis: [] }))
+    await docsApi('/apis', { version: undefined })
+    assert.equal(calls[0]!.url, 'https://www.elastic.co/docs/_api/v1/apis')
+  })
+
   it('GETs the path with encoded params, dropping null and undefined', async () => {
     const calls = install(JSON.stringify({ totalHits: 1, results: [] }))
     const reply = await docsApi('/apis/elasticsearch/operations', { q: 'GET /{index}/_search?x=1#y', version: undefined, include_deprecated: true, size: null })
@@ -294,6 +300,10 @@ describe('docs api commands', () => {
       ['get with a blank --api-version', createApiGetCommand, ['cluster-health', '--api', 'elasticsearch', '--api-version', '']],
       ['get with --version, the CLI\'s own flag', createApiGetCommand, ['cluster-health', '--api', 'elasticsearch', '--version', '9']],
       // `.` and `..` survive encodeURIComponent and URL parsing resolves them, leaving the intended route.
+      ['search with the query as an argument and as --query', createApiSearchCommand, ['foo', '--query', 'bar', '--api', 'elasticsearch']],
+      ['get with the operation as an argument and as --operation-id', createApiGetCommand, ['cluster-health', '--operation-id', 'nodes-info', '--api', 'elasticsearch']],
+      ['get with the operation as an argument and as --endpoint', createApiGetCommand, ['GET /_cluster/health', '--endpoint', 'GET /_nodes', '--api', 'elasticsearch']],
+      ['list with the api as an argument and as --api', createApiListCommand, ['elasticsearch', '--api', 'kibana']],
       ['list with the api ..', createApiListCommand, ['..']],
       ['list with the api .', createApiListCommand, ['.']],
       ['list with --api ..', createApiListCommand, ['--api', '..']],

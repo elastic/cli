@@ -207,7 +207,9 @@ export async function docsApi (path: string, params: Record<string, unknown>): P
   for (const [key, value] of Object.entries(params)) {
     if (value != null) qs.set(key, String(value))
   }
-  const resp = await fetch(`${DOCS_BASE_URL}/_api/v1${path}?${qs.toString()}`, {
+  const url = new URL(`${DOCS_BASE_URL}/_api/v1${path}`)
+  url.search = qs.toString()
+  const resp = await fetch(url.href, {
     redirect: 'error',
     headers: { Accept: 'application/json, application/problem+json' },
   })
