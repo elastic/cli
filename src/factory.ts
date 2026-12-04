@@ -525,6 +525,15 @@ function mergeFlagsIntoInput (
       cliInput[arg.schemaKey] = parseSortPairs(raw)
       sortParsedKeys.add(arg.schemaKey)
     } else if (
+      arg.type === 'enum' &&
+      arg.acceptsArrayForm === true &&
+      typeof raw === 'string' &&
+      raw.includes(',')
+    ) {
+      // Enum-or-array flags (`anyOf(enum, array(enum))`) accept comma-separated
+      // lists on the CLI; split before AJV so every item validates against the enum.
+      cliInput[arg.schemaKey] = raw.split(',').map((s) => s.trim())
+    } else if (
       arg.type === 'string' &&
       arg.acceptsArrayForm === true &&
       arg.foundIn === 'body' &&
@@ -599,23 +608,12 @@ async function validateAgainstSchema (
       merged.sortParsedKeys.has(a.schemaKey) ||
       (a.foundIn === 'body' && (a.type === 'object' || a.type === 'array'))
   )
-  // Cat `h` and `s` are a comma-separated list, and the published enum drops
-  // the spec aliases (`s`, `dpr`, `mb`). Keep the string and check that it is
-  // a string or a list of strings.
-  const columnLists = schemaArgs.filter((a) => a.description.startsWith('Comma-separated list of column names'))
-  if ((relaxFields.length > 0 || columnLists.length > 0) && typeof schema['properties'] === 'object') {
+  if (relaxFields.length > 0 && typeof schema['properties'] === 'object') {
     const props = { ...(schema['properties'] as Record<string, unknown>) }
     for (const f of relaxFields) {
       if (f.schemaKey in props) {
         // Accept any value for these relaxed fields
         props[f.schemaKey] = {}
-      }
-    }
-    for (const f of columnLists) {
-      if (f.schemaKey in props) {
-        props[f.schemaKey] = {
-          anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
-        }
       }
     }
     validationSchema = { ...schema, properties: props }

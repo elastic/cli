@@ -1897,13 +1897,13 @@ describe('defineCommand', () => {
       assert.match(err, /input validation failed/)
     })
 
-    it('accepts a comma-separated cat column list, including aliases', async () => {
+    it('splits comma-separated enum-or-array flags and validates every item', async () => {
       const schema = jsonSchema({
         h: {
-          description: 'Comma-separated list of column names to display.',
+          description: 'Columns to display.',
           anyOf: [
-            { enum: ['id', 'state'] },
-            { type: 'array', items: { enum: ['id', 'state'] } },
+            { enum: ['id', 'state', 's', 'dpr', 'mb'] },
+            { type: 'array', items: { enum: ['id', 'state', 's', 'dpr', 'mb'] } },
           ],
           'x-found-in': 'query',
         },
@@ -1915,13 +1915,14 @@ describe('defineCommand', () => {
         input: schema,
         handler: (parsed) => { received.push(parsed.input); return {} },
       })
-      await invokeAsync(cmd, ['--h', 'id,s,dpr,mb'])
-      assert.equal((received[0] as Record<string, unknown>).h, 'id,s,dpr,mb')
-      for (const value of ['../', '?#']) {
-        await invokeAsync(cmd, ['--h', value])
+      await invokeAsync(cmd, ['--h', 'id, s, dpr, mb'])
+      assert.deepEqual((received[0] as Record<string, unknown>).h, ['id', 's', 'dpr', 'mb'])
+      await invokeAsync(cmd, ['--h', 'id'])
+      assert.equal((received[1] as Record<string, unknown>).h, 'id')
+      for (const bad of ['idd', 'id,idd', ',', 'id,', '../', '?#', 'id,../']) {
+        const err = await captureErrAsync(cmd, ['--h', bad])
+        assert.match(err, /input validation failed/, `expected rejection for ${bad}`)
       }
-      assert.equal((received[1] as Record<string, unknown>).h, '../')
-      assert.equal((received[2] as Record<string, unknown>).h, '?#')
     })
 
     it('still rejects a value outside a closed enum', async () => {
