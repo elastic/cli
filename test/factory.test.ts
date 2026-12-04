@@ -1897,6 +1897,48 @@ describe('defineCommand', () => {
       assert.match(err, /input validation failed/)
     })
 
+    it('splits comma-separated enum-or-array flags and validates every item', async () => {
+      const schema = jsonSchema({
+        h: {
+          description: 'Columns to display.',
+          anyOf: [
+            { enum: ['id', 'state', 's', 'dpr', 'mb'] },
+            { type: 'array', items: { enum: ['id', 'state', 's', 'dpr', 'mb'] } },
+          ],
+          'x-found-in': 'query',
+        },
+      })
+      const received: unknown[] = []
+      const cmd = defineCommand({
+        name: 'ml-jobs',
+        description: 'Cat jobs',
+        input: schema,
+        handler: (parsed) => { received.push(parsed.input); return {} },
+      })
+      await invokeAsync(cmd, ['--h', 'id, s, dpr, mb'])
+      assert.deepEqual((received[0] as Record<string, unknown>).h, ['id', 's', 'dpr', 'mb'])
+      await invokeAsync(cmd, ['--h', 'id'])
+      assert.equal((received[1] as Record<string, unknown>).h, 'id')
+      for (const bad of ['idd', 'id,idd', ',', 'id,', '../', '?#', 'id,../']) {
+        const err = await captureErrAsync(cmd, ['--h', bad])
+        assert.match(err, /input validation failed/, `expected rejection for ${bad}`)
+      }
+    })
+
+    it('still rejects a value outside a closed enum', async () => {
+      const schema = jsonSchema({
+        level: { enum: ['cluster', 'indices', 'shards'], 'x-found-in': 'query' },
+      })
+      const cmd = defineCommand({
+        name: 'health',
+        description: 'Health',
+        input: schema,
+        handler: () => ({}),
+      })
+      const err = await captureErrAsync(cmd, ['--level', 's'])
+      assert.match(err, /input validation failed/)
+    })
+
     it('accepts array-typed body fields with any valid JSON', async () => {
       const schema = jsonSchema({
         operations: { type: 'array', 'x-found-in': 'body' },
