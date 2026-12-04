@@ -1878,6 +1878,25 @@ describe('defineCommand', () => {
       assert.equal(input.size, 5)
     })
 
+    it('coerces a numeric flag when the schema is a number or an enum', async () => {
+      const schema = jsonSchema({
+        slices: { anyOf: [{ type: 'number' }, { enum: ['auto'] }], 'x-found-in': 'query' },
+      })
+      const received: unknown[] = []
+      const cmd = defineCommand({
+        name: 'reindex',
+        description: 'Reindex',
+        input: schema,
+        handler: (parsed) => { received.push(parsed.input); return {} },
+      })
+      await invokeAsync(cmd, ['--slices', '5'])
+      assert.equal((received[0] as Record<string, unknown>).slices, 5)
+      await invokeAsync(cmd, ['--slices', 'auto'])
+      assert.equal((received[1] as Record<string, unknown>).slices, 'auto')
+      const err = await captureErrAsync(cmd, ['--slices', '../'])
+      assert.match(err, /input validation failed/)
+    })
+
     it('accepts array-typed body fields with any valid JSON', async () => {
       const schema = jsonSchema({
         operations: { type: 'array', 'x-found-in': 'body' },

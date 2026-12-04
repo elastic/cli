@@ -304,3 +304,118 @@ describe('validateWithJsonSchema (ajv6 compile robustness) (#fix5)', () => {
     }
   })
 })
+
+describe('numeric string or enum unions', () => {
+  const slices = {
+    type: 'object',
+    properties: {
+      slices: {
+        anyOf: [{ type: 'number' }, { enum: ['auto'] }],
+      },
+    },
+  }
+
+  it('coerces a numeric string when the union is a number or an enum', () => {
+    const result = validateWithJsonSchema(slices, { slices: '5' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['slices'], 5)
+  })
+
+  it('keeps the enum string', () => {
+    const result = validateWithJsonSchema(slices, { slices: 'auto' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['slices'], 'auto')
+  })
+
+  it('follows a same-document $ref to the enum branch', () => {
+    const schema = {
+      type: 'object',
+      $defs: { Slices: { anyOf: [{ type: 'number' }, { $ref: '#/$defs/Auto' }] }, Auto: { enum: ['auto'] } },
+      properties: { slices: { $ref: '#/$defs/Slices' } },
+    }
+    const result = validateWithJsonSchema(schema, { slices: '5' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['slices'], 5)
+  })
+
+  it('rejects a numeric string that is not a plain decimal', () => {
+    for (const value of ['5abc', '01', '1e2', '', '../', '?#']) {
+      const result = validateWithJsonSchema(slices, { slices: value })
+      assert.equal(result.success, false, value)
+    }
+  })
+
+  it('does not coerce a free string, including a numeric one', () => {
+    const schema = { type: 'object', properties: { index: { type: 'string' } } }
+    const result = validateWithJsonSchema(schema, { index: '5' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['index'], '5')
+  })
+
+  it('does not coerce a duration string that also allows numeric consts', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        keep_alive: { anyOf: [{ type: 'string' }, { const: -1 }, { const: 0 }] },
+      },
+    }
+    const text = validateWithJsonSchema(schema, { keep_alive: '10s' })
+    assert.equal(text.success, true)
+    if (text.success) assert.equal(text.data['keep_alive'], '10s')
+    const numeric = validateWithJsonSchema(schema, { keep_alive: '-1' })
+    assert.equal(numeric.success, true)
+    if (numeric.success) assert.equal(numeric.data['keep_alive'], '-1')
+  })
+
+  it('preserves a string when a multi-type branch allows strings', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        x: { anyOf: [{ type: ['number', 'string'], minimum: 10 }, { enum: ['auto'] }] },
+      },
+    }
+    const result = validateWithJsonSchema(schema, { x: '5' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['x'], '5')
+  })
+
+  it('preserves a numeric string that matches an enum alternative', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        x: { anyOf: [{ type: 'number', minimum: 10 }, { enum: ['5'] }] },
+      },
+    }
+    const matched = validateWithJsonSchema(schema, { x: '5' })
+    assert.equal(matched.success, true)
+    if (matched.success) assert.equal(matched.data['x'], '5')
+    const coerced = validateWithJsonSchema(schema, { x: '15' })
+    assert.equal(coerced.success, true)
+    if (coerced.success) assert.equal(coerced.data['x'], 15)
+  })
+
+  it('preserves a numeric string that matches a referenced enum', () => {
+    const schema = {
+      type: 'object',
+      $defs: { Five: { enum: ['5'] } },
+      properties: {
+        x: { anyOf: [{ type: 'number', minimum: 10 }, { $ref: '#/$defs/Five' }] },
+      },
+    }
+    const result = validateWithJsonSchema(schema, { x: '5' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['x'], '5')
+  })
+
+  it('preserves a numeric string that matches a string const', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        x: { anyOf: [{ type: 'number', minimum: 10 }, { const: '5' }] },
+      },
+    }
+    const result = validateWithJsonSchema(schema, { x: '5' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['x'], '5')
+  })
+})
