@@ -1,7 +1,7 @@
 # Copyright Elasticsearch B.V. and contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Kibana SLO API: create an SLO then reset it in the default space.
+# Kibana SLO API: create an SLO then update its name in the default space.
 ---
 requires:
   serverless: true
@@ -10,11 +10,11 @@ requires:
 ---
 setup:
   - do:
-      slo.create_slo_op:
+      slo.create_slo:
         space_id: default
         body:
-          id: cli-ft-reset-slo
-          name: CLI FT Reset SLO
+          id: cli-ft-update-slo
+          name: CLI FT Update SLO
           description: Created by functional test
           indicator:
             type: sli.kql.custom
@@ -32,14 +32,17 @@ setup:
 ---
 teardown:
   - do:
-      slo.delete_slo_op:
+      slo.delete_slo:
         space_id: default
-        id: cli-ft-reset-slo
+        id: cli-ft-update-slo
         ignore: [404]
 ---
-"slo reset-slo-op":
+"slo update-slo":
   - do:
-      slo.reset_slo_op:
+      slo.update_slo:
         space_id: default
-        id: cli-ft-reset-slo
-  - match: {id: cli-ft-reset-slo}
+        id: cli-ft-update-slo
+        body:
+          name: CLI FT Updated SLO
+  - match: {id: cli-ft-update-slo}
+  - match: {name: CLI FT Updated SLO}
