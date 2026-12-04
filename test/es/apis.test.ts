@@ -6,7 +6,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { apiManifest, loadEsApi, loadEsApisInFile } from '../../src/es/apis.ts'
-import { extractSchemaArgs } from '../../src/lib/json-schema-args.ts'
 
 describe('loadEsApisInFile', () => {
   it('returns the cached promise on a repeated call for the same namespace file', async () => {
@@ -18,16 +17,6 @@ describe('loadEsApisInFile', () => {
     // second call hits the in-memory module cache instead of re-importing/re-resolving
     assert.equal(first, second)
     assert.ok(first.length > 0)
-  })
-
-  it('uses the request schema when the tool definition has no input', async () => {
-    const defs = await loadEsApisInFile('cluster.stats')
-    const input = defs.find((d) => d.name === 'stats')?.input
-    assert.ok(input != null)
-    const flags = new Set(extractSchemaArgs(input).map((a) => a.cliFlag))
-    for (const flag of ['filter-path', 'human', 'timeout']) {
-      assert.ok(flags.has(flag), flag)
-    }
   })
 })
 

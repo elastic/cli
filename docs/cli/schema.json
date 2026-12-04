@@ -15001,77 +15001,11 @@
                   "name": "stats",
                   "parameters": [
                     {
-                      "role": "flag",
-                      "name": "include-remotes",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "Include remote cluster data into the response"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "timeout",
-                      "type": "string",
-                      "required": false,
-                      "summary": "Period to wait for each node to respond.\nIf a node does not respond before its timeout expires, the response does not include its stats.\nHowever, timed out nodes are included in the response’s `_nodes.failed` property. Defaults to no timeout."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "node-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "Comma-separated list of node filters used to limit returned information. Defaults to all nodes in the cluster.",
-                      "repeatable": true,
-                      "separator": ","
-                    },
-                    {
-                      "role": "flag",
-                      "name": "error-trace",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "filter-path",
-                      "type": "string",
-                      "required": false,
-                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
-                      "repeatable": true
-                    },
-                    {
-                      "role": "flag",
-                      "name": "human",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "pretty",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Get cluster statistics.",
