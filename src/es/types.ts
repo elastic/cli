@@ -84,6 +84,26 @@ function extractPathTokens (path: string): string[] {
 }
 
 /**
+ * Returns `def.path` followed by every `x-urls` path that accepts `def.method`.
+ * Optional path params may appear only in an alternate URL (e.g. `node_id` on `cluster.stats`).
+ */
+function pathTemplates (def: EsApiDefinition): string[] {
+  const urls = (def.input?.['x-urls'] ?? []) as Array<{ path: string, methods: string[] }>
+  return [def.path, ...urls.filter((u) => u.methods.includes(def.method)).map((u) => u.path)]
+}
+
+/**
+ * Picks the first path template whose params are exactly the supplied ones, falling back to `def.path`.
+ * A superset template would let `interpolatePath` drop a missing segment and shift later values into its slot.
+ */
+export function selectPathTemplate (def: EsApiDefinition, supplied: string[]): string {
+  return pathTemplates(def).find((t) => {
+    const tokens = extractPathTokens(t)
+    return tokens.length === supplied.length && supplied.every((k) => tokens.includes(k))
+  }) ?? def.path
+}
+
+/**
  * Validates an `EsApiDefinition` against the data-model rules.
  *
  * Checks:
@@ -93,6 +113,7 @@ function extractPathTokens (path: string): string[] {
  * - if `input` is provided:
  *   - every `{param}` token in the path has a corresponding property with `x-found-in: "path"`
  *   - every property with `x-found-in: "path"` has a matching `{param}` token in the path
+ *     or in an `x-urls` path for the same method
  *
  * @throws {Error} if any validation rule is violated
  */
@@ -130,10 +151,11 @@ export function validateApiDefinition (def: EsApiDefinition): SchemaArgDefinitio
     }
   }
 
+  const allTokens = new Set(pathTemplates(def).flatMap(extractPathTokens))
   for (const key of pathFields) {
-    if (!tokens.has(key)) {
+    if (!allTokens.has(key)) {
       throw new Error(
-        `input field "${key}" has x-found-in: "path" but there is no {${key}} token in the path template for definition "${def.name}"`
+        `input field "${key}" has x-found-in: "path" but there is no {${key}} token in any path template for definition "${def.name}"`
       )
     }
   }

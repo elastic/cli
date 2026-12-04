@@ -426,8 +426,8 @@ const skippedFilesStack = new Set<string>([
   "security_entity_analytics_api_schedule_risk_engine_now.yml",
 
   // 9.5.3 has no GET/POST /api/observability/slos/_snapshot routes (9.6).
-  "slo_bulk_snapshot_op.yml",
-  "slo_get_snapshot_op.yml",
+  "slo_bulk_snapshot.yml",
+  "slo_get_snapshot.yml",
 
   // Feature or route gated off in this stack config (404 / not available with
   // current configuration).

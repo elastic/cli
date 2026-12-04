@@ -96,10 +96,10 @@ describe('buildKibanaRequestParams', () => {
     assert.deepEqual(stale, [], 'stale multipart endpoint keys')
   })
 
-  it('uses the published get-definitions-op path', async () => {
+  it('uses the published get-definitions path', async () => {
     const { loadAllKbApis } = await import('../../src/kb/apis.ts')
-    const def = (await loadAllKbApis()).find((d) => d.namespace === 'slo' && d.name === 'get-definitions-op')
-    assert.ok(def != null, 'expected slo get-definitions-op')
+    const def = (await loadAllKbApis()).find((d) => d.namespace === 'slo' && d.name === 'get-definitions')
+    assert.ok(def != null, 'expected slo get-definitions')
     assert.equal(def.path, '/api/observability/slos/_definitions')
     const result = build(def, parsed())
     assert.equal(result.path, '/api/observability/slos/_definitions')

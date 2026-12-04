@@ -1,20 +1,29 @@
 # Copyright Elasticsearch B.V. and contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Kibana SLO API: create an SLO then delete it in the default space.
+# Kibana SLO API: create an SLO then bulk-delete it in the default space.
 ---
 requires:
   serverless: true
   stack: true
+  # Missing on 9.0 (404); x-state carries no version, so gate here.
+  stack_since: 9.1.0
   serverless_project: observability
 ---
-setup:
+teardown:
   - do:
-      slo.create_slo_op:
+      slo.delete_slo:
+        space_id: default
+        id: cli-ft-bulk-delete-slo
+        ignore: [404]
+---
+"slo bulk-delete":
+  - do:
+      slo.create_slo:
         space_id: default
         body:
-          id: cli-ft-delete-slo
-          name: CLI FT Delete SLO
+          id: cli-ft-bulk-delete-slo
+          name: CLI FT Bulk Delete SLO
           description: Created by functional test
           indicator:
             type: sli.kql.custom
@@ -29,16 +38,11 @@ setup:
           budgetingMethod: occurrences
           objective:
             target: 0.99
----
-teardown:
+  - match: {id: cli-ft-bulk-delete-slo}
+
   - do:
-      slo.delete_slo_op:
+      slo.bulk_delete:
         space_id: default
-        id: cli-ft-delete-slo
-        ignore: [404]
----
-"slo delete-slo-op":
-  - do:
-      slo.delete_slo_op:
-        space_id: default
-        id: cli-ft-delete-slo
+        body:
+          list:
+            - cli-ft-bulk-delete-slo

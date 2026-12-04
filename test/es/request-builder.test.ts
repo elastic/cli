@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it } from 'node:test'
+import { before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { EsApiDefinition } from '../../src/es/types.ts'
 import { buildRequestParams } from '../../src/es/request-builder.ts'
@@ -359,6 +359,59 @@ describe('buildRequestParams', () => {
       const postOnly = { ...input, 'x-urls': [{ path: '/_cat/count', methods: ['POST'] }] }
       const result = buildRequestParams(makeDefinition({ method: 'POST', path: '/_cat/count', input: postOnly }), parsedResult(), args(postOnly))
       assert.equal(result.method, 'POST')
+    })
+  })
+
+  describe('path params only in an x-urls variant', () => {
+    const input = {
+      ...schema({ node_id: { type: 'string', 'x-found-in': 'path' } }),
+      'x-urls': [
+        { path: '/_cluster/stats', methods: ['GET'] },
+        { path: '/_cluster/stats/nodes/{node_id}', methods: ['GET'] },
+      ],
+    }
+    const def = makeDefinition({ path: '/_cluster/stats', input })
+
+    it('uses the x-urls path that carries the supplied param', () => {
+      assert.equal(buildRequestParams(def, parsedResult({ node_id: 'a/b' }), args(input)).path, '/_cluster/stats/nodes/a%2Fb')
+    })
+
+    it('uses def.path when the param is omitted', () => {
+      assert.equal(buildRequestParams(def, parsedResult(), args(input)).path, '/_cluster/stats')
+    })
+
+    it('ignores x-urls entries for other methods', () => {
+      const postOnly = { ...input, 'x-urls': [{ path: '/_cluster/stats/nodes/{node_id}', methods: ['POST'] }] }
+      const result = buildRequestParams(makeDefinition({ path: '/_cluster/stats', input: postOnly }), parsedResult({ node_id: 'n1' }), args(postOnly))
+      assert.equal(result.path, '/_cluster/stats')
+    })
+  })
+
+  describe('real prometheus.remote_write x-urls routing', () => {
+    let def: EsApiDefinition
+    before(async () => {
+      const { loadEsApisInFile } = await import('../../src/es/apis.ts')
+      const [loaded] = await loadEsApisInFile('prometheus.remote_write')
+      assert.ok(loaded?.input != null)
+      def = loaded
+    })
+    const route = (input: Record<string, unknown>) =>
+      buildRequestParams(def, parsedResult({ write_message: 'x', ...input }), args(def.input ?? {})).path
+
+    it('uses the base path with no path params', () => {
+      assert.equal(route({}), '/_prometheus/api/v1/write')
+    })
+
+    it('uses the dataset path for dataset only', () => {
+      assert.equal(route({ dataset: 'ds' }), '/_prometheus/metrics/ds/api/v1/write')
+    })
+
+    it('uses the dataset/namespace path for both', () => {
+      assert.equal(route({ dataset: 'ds', namespace: 'ns' }), '/_prometheus/metrics/ds/ns/api/v1/write')
+    })
+
+    it('does not put namespace in the dataset slot when dataset is omitted', () => {
+      assert.equal(route({ namespace: 'ns' }), '/_prometheus/api/v1/write')
     })
   })
 
