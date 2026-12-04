@@ -371,4 +371,83 @@ describe('buildRequestParams', () => {
     const result = buildRequestParams(def, parsedResult({ searches: items }), args(input))
     assert.equal(result.bulkBody, '{"index":"my-index"}\n{"query":{"match_all":{}}}\n')
   })
+
+  describe('alternate x-urls path variants', () => {
+    const input = {
+      ...schema({
+        node_id: { type: 'string', description: 'Node filters', 'x-found-in': 'path' },
+        human: { type: 'boolean', description: 'Human readable', 'x-found-in': 'query' },
+      }),
+      'x-urls': [
+        { path: '/_cluster/stats', methods: ['GET'] },
+        { path: '/_cluster/stats/nodes/{node_id}', methods: ['GET'] },
+      ],
+    }
+    const def = makeDefinition({ method: 'GET', path: '/_cluster/stats', input })
+
+    it('uses the default path when alternate path params are omitted', () => {
+      const result = buildRequestParams(def, parsedResult({ human: true }), args(input))
+      assert.deepEqual(result, { method: 'GET', path: '/_cluster/stats', querystring: { human: true } })
+    })
+
+    it('selects the matching x-urls variant when an alternate path param is provided', () => {
+      const result = buildRequestParams(def, parsedResult({ node_id: 'node-1,node-2', human: true }), args(input))
+      assert.deepEqual(result, {
+        method: 'GET',
+        path: '/_cluster/stats/nodes/node-1,node-2',
+        querystring: { human: true },
+      })
+    })
+
+    it('URL-encodes adversarial values in alternate path variants', () => {
+      const result = buildRequestParams(def, parsedResult({ node_id: '../foo?#bar' }), args(input))
+      assert.equal(result.path, '/_cluster/stats/nodes/..%2Ffoo%3F%23bar')
+      assert.equal(result.body, undefined)
+    })
+
+    it('prefers non-deprecated x-urls variants over deprecated ones', () => {
+      const withDeprecated = {
+        ...input,
+        'x-urls': [
+          { path: '/_cluster/stats/legacy/{node_id}', methods: ['GET'], deprecated: { since: '7.0.0' } },
+          { path: '/_cluster/stats/nodes/{node_id}', methods: ['GET'] },
+        ],
+      }
+      const result = buildRequestParams(
+        makeDefinition({ method: 'GET', path: '/_cluster/stats', input: withDeprecated }),
+        parsedResult({ node_id: 'n1' }),
+        args(withDeprecated),
+      )
+      assert.equal(result.path, '/_cluster/stats/nodes/n1')
+    })
+
+    it('falls back to the default path when matching variants have unprovided tokens', () => {
+      const multiInput = {
+        ...schema({
+          repository: { type: 'string', description: 'Repo', 'x-found-in': 'path' },
+          snapshot: { type: 'string', description: 'Snapshot', 'x-found-in': 'path' },
+        }),
+        'x-urls': [
+          { path: '/_snapshot', methods: ['GET'] },
+          { path: '/_snapshot/{repository}/{snapshot}', methods: ['GET'] },
+        ],
+      }
+      const multiDef = makeDefinition({ method: 'GET', path: '/_snapshot', input: multiInput })
+      const result = buildRequestParams(multiDef, parsedResult({ snapshot: 'snap-1' }), args(multiInput))
+      assert.equal(result.path, '/_snapshot')
+    })
+
+    it('does not switch URLs when a body param matches a URL variant token', () => {
+      const scrollInput = {
+        ...schema({ scroll_id: { type: 'string', description: 'Scroll ID', 'x-found-in': 'body' } }),
+        'x-urls': [
+          { path: '/_search/scroll', methods: ['POST', 'GET'] },
+          { path: '/_search/scroll/{scroll_id}', methods: ['POST', 'GET'], deprecated: { since: '7.0.0' } },
+        ],
+      }
+      const scrollDef = makeDefinition({ method: 'POST', path: '/_search/scroll', input: scrollInput })
+      const result = buildRequestParams(scrollDef, parsedResult({ scroll_id: 'abc' }), args(scrollInput))
+      assert.deepEqual(result, { method: 'POST', path: '/_search/scroll', body: { scroll_id: 'abc' } })
+    })
+  })
 })
