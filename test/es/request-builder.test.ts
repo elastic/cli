@@ -382,8 +382,8 @@ describe('buildRequestParams', () => {
 
     it('ignores x-urls entries for other methods', () => {
       const postOnly = { ...input, 'x-urls': [{ path: '/_cluster/stats/nodes/{node_id}', methods: ['POST'] }] }
-      const result = buildRequestParams(makeDefinition({ path: '/_cluster/stats', input: postOnly }), parsedResult({ node_id: 'n1' }), args(postOnly))
-      assert.equal(result.path, '/_cluster/stats')
+      const build = () => buildRequestParams(makeDefinition({ path: '/_cluster/stats', input: postOnly }), parsedResult({ node_id: 'n1' }), args(postOnly))
+      assert.throws(build, { code: 'input_error', message: /node_id/ })
     })
   })
 
@@ -410,8 +410,8 @@ describe('buildRequestParams', () => {
       assert.equal(route({ dataset: 'ds', namespace: 'ns' }), '/_prometheus/metrics/ds/ns/api/v1/write')
     })
 
-    it('does not put namespace in the dataset slot when dataset is omitted', () => {
-      assert.equal(route({ namespace: 'ns' }), '/_prometheus/api/v1/write')
+    it('rejects namespace without dataset instead of dropping it', () => {
+      assert.throws(() => route({ namespace: 'ns' }), { code: 'input_error', message: /namespace/ })
     })
   })
 

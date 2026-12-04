@@ -94,13 +94,20 @@ function pathTemplates (def: EsApiDefinition): string[] {
 
 /**
  * Picks the first path template whose params are exactly the supplied ones, falling back to `def.path`.
+ * Throws an `input_error` when the chosen template cannot carry every supplied param, rather than dropping it.
  * A superset template would let `interpolatePath` drop a missing segment and shift later values into its slot.
  */
 export function selectPathTemplate (def: EsApiDefinition, supplied: string[]): string {
-  return pathTemplates(def).find((t) => {
+  const template = pathTemplates(def).find((t) => {
     const tokens = extractPathTokens(t)
     return tokens.length === supplied.length && supplied.every((k) => tokens.includes(k))
   }) ?? def.path
+  const tokens = extractPathTokens(template)
+  const dropped = supplied.filter((k) => !tokens.includes(k))
+  if (dropped.length > 0) {
+    throw Object.assign(new Error(`no URL for "${def.name}" accepts path parameter(s) ${dropped.join(', ')} with the others supplied`), { code: 'input_error' })
+  }
+  return template
 }
 
 /**
