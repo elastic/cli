@@ -38,15 +38,11 @@ function selectRequestPath (
     ...withPath.filter((u) => u.deprecated == null || u.deprecated === false),
     ...withPath.filter((u) => u.deprecated != null && u.deprecated !== false),
   ]
-  let best: { path: string; extra: number } | undefined
   for (const u of ordered) {
     const tokens = new Set(pathTokens(u.path))
-    if (!pathKeys.every((k) => tokens.has(k))) continue
-    const extra = tokens.size - pathKeys.length
-    if (extra === 0) return u.path
-    if (best == null || extra < best.extra) best = { path: u.path, extra }
+    if (tokens.size === pathKeys.length && pathKeys.every((k) => tokens.has(k))) return u.path
   }
-  return best?.path ?? defaultPath
+  return defaultPath
 }
 
 /**

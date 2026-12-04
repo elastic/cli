@@ -421,6 +421,22 @@ describe('buildRequestParams', () => {
       assert.equal(result.path, '/_cluster/stats/nodes/n1')
     })
 
+    it('falls back to the default path when matching variants have unprovided tokens', () => {
+      const multiInput = {
+        ...schema({
+          repository: { type: 'string', description: 'Repo', 'x-found-in': 'path' },
+          snapshot: { type: 'string', description: 'Snapshot', 'x-found-in': 'path' },
+        }),
+        'x-urls': [
+          { path: '/_snapshot', methods: ['GET'] },
+          { path: '/_snapshot/{repository}/{snapshot}', methods: ['GET'] },
+        ],
+      }
+      const multiDef = makeDefinition({ method: 'GET', path: '/_snapshot', input: multiInput })
+      const result = buildRequestParams(multiDef, parsedResult({ snapshot: 'snap-1' }), args(multiInput))
+      assert.equal(result.path, '/_snapshot')
+    })
+
     it('does not switch URLs when a body param matches a URL variant token', () => {
       const scrollInput = {
         ...schema({ scroll_id: { type: 'string', description: 'Scroll ID', 'x-found-in': 'body' } }),
