@@ -366,4 +366,56 @@ describe('numeric string or enum unions', () => {
     assert.equal(numeric.success, true)
     if (numeric.success) assert.equal(numeric.data['keep_alive'], '-1')
   })
+
+  it('preserves a string when a multi-type branch allows strings', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        x: { anyOf: [{ type: ['number', 'string'], minimum: 10 }, { enum: ['auto'] }] },
+      },
+    }
+    const result = validateWithJsonSchema(schema, { x: '5' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['x'], '5')
+  })
+
+  it('preserves a numeric string that matches an enum alternative', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        x: { anyOf: [{ type: 'number', minimum: 10 }, { enum: ['5'] }] },
+      },
+    }
+    const matched = validateWithJsonSchema(schema, { x: '5' })
+    assert.equal(matched.success, true)
+    if (matched.success) assert.equal(matched.data['x'], '5')
+    const coerced = validateWithJsonSchema(schema, { x: '15' })
+    assert.equal(coerced.success, true)
+    if (coerced.success) assert.equal(coerced.data['x'], 15)
+  })
+
+  it('preserves a numeric string that matches a referenced enum', () => {
+    const schema = {
+      type: 'object',
+      $defs: { Five: { enum: ['5'] } },
+      properties: {
+        x: { anyOf: [{ type: 'number', minimum: 10 }, { $ref: '#/$defs/Five' }] },
+      },
+    }
+    const result = validateWithJsonSchema(schema, { x: '5' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['x'], '5')
+  })
+
+  it('preserves a numeric string that matches a string const', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        x: { anyOf: [{ type: 'number', minimum: 10 }, { const: '5' }] },
+      },
+    }
+    const result = validateWithJsonSchema(schema, { x: '5' })
+    assert.equal(result.success, true)
+    if (result.success) assert.equal(result.data['x'], '5')
+  })
 })
