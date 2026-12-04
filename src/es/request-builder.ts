@@ -10,6 +10,45 @@ import type { RawJsonValue, ParsedResult } from '../factory.ts'
 import { encodeMultiTargetPathParam } from '../lib/path-encoding.ts'
 import { interpolatePath, requirePathParams, routeBody, routeQuery } from '../lib/request-routing.ts'
 
+interface UrlVariant {
+  path?: string
+  methods?: string[]
+  deprecated?: unknown
+}
+
+function pathTokens (template: string): string[] {
+  return (template.match(/\{([^}]+)\}/g) ?? []).map((t) => t.slice(1, -1))
+}
+
+function selectRequestPath (
+  defaultPath: string,
+  urls: UrlVariant[] | undefined,
+  schemaArgs: SchemaArgDefinition[],
+  input: Record<string, unknown>
+): string {
+  const pathKeys = schemaArgs
+    .filter((a) => a.foundIn === 'path' && input[a.schemaKey] !== undefined)
+    .map((a) => a.schemaKey)
+  const defaultTokens = new Set(pathTokens(defaultPath))
+  if (pathKeys.every((k) => defaultTokens.has(k))) return defaultPath
+  if (!Array.isArray(urls)) return defaultPath
+
+  const withPath = urls.filter((u): u is UrlVariant & { path: string } => typeof u?.path === 'string')
+  const ordered = [
+    ...withPath.filter((u) => u.deprecated == null || u.deprecated === false),
+    ...withPath.filter((u) => u.deprecated != null && u.deprecated !== false),
+  ]
+  let best: { path: string; extra: number } | undefined
+  for (const u of ordered) {
+    const tokens = new Set(pathTokens(u.path))
+    if (!pathKeys.every((k) => tokens.has(k))) continue
+    const extra = tokens.size - pathKeys.length
+    if (extra === 0) return u.path
+    if (best == null || extra < best.extra) best = { path: u.path, extra }
+  }
+  return best?.path ?? defaultPath
+}
+
 /**
  * Builds a `TransportRequestParams` object from an API definition, parsed CLI input,
  * and the schema arg definitions extracted from `def.input`.
@@ -34,16 +73,18 @@ export function buildRequestParams (
 ): EsRequestParams {
   const input = (parsed.input ?? {}) as Record<string, unknown>
   const rawBody = parsed.rawBodyValues ?? {}
+  const urls = def.input?.['x-urls'] as UrlVariant[] | undefined
 
   requirePathParams(schemaArgs, input)
-  const path = interpolatePath(def.path, input, encodeMultiTargetPathParam)
+  const pathTemplate = selectRequestPath(def.path, urls, schemaArgs, input)
+  const path = interpolatePath(pathTemplate, input, encodeMultiTargetPathParam)
   const querystring = routeQuery(schemaArgs, input)
-  const body = collectBody(schemaArgs, input, rawBody, def.path, def.bodyFormat)
+  const body = collectBody(schemaArgs, input, rawBody, pathTemplate, def.bodyFormat)
 
   // The index API uses PUT with {id} but POST without (auto-ID generation).
   // Only switch PUT→POST for paths containing /{id} when id is omitted.
   let method = def.method
-  if (method === 'PUT' && def.path.includes('/{id}')) {
+  if (method === 'PUT' && pathTemplate.includes('/{id}')) {
     const idArg = schemaArgs.find(
       (a) => a.schemaKey === 'id' && a.foundIn === 'path' && !a.required
     )
@@ -51,8 +92,7 @@ export function buildRequestParams (
   }
   // Schemas list POST first for endpoints that added POST later (e.g. _cat/count
   // in 9.3). Older stacks reject it, so send GET when there is no body to carry.
-  const urls = def.input?.['x-urls'] as Array<{ methods: string[] }> | undefined
-  if (method === 'POST' && body === undefined && urls?.some((u) => u.methods.includes('GET')) === true) method = 'GET'
+  if (method === 'POST' && body === undefined && urls?.some((u) => u.methods?.includes('GET')) === true) method = 'GET'
 
   const params: EsRequestParams = { method, path }
   if (Object.keys(querystring).length > 0) params.querystring = querystring
