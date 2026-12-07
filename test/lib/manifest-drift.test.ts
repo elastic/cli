@@ -61,7 +61,7 @@ describe('manifest/definition parity (upstream drift guard)', () => {
     })
 
     it('pins the es command count', () => {
-      const expected = 581
+      const expected = 589
       assert.equal(apiManifest.length, expected, countDriftMessage('es', expected, apiManifest.length))
     })
   })
@@ -90,7 +90,7 @@ describe('manifest/definition parity (upstream drift guard)', () => {
     })
 
     it('pins the kb command count', () => {
-      const expected = 773
+      const expected = 784
       assert.equal(kbApiManifest.length, expected, countDriftMessage('kb', expected, kbApiManifest.length))
     })
 
@@ -118,7 +118,7 @@ describe('manifest/definition parity (upstream drift guard)', () => {
   // loaded count still catches an upstream add/remove going unnoticed.
   describe('cloud', () => {
     it('pins the cloud command count', async () => {
-      const expected = 114
+      const expected = 115
       const actual = (await loadCloudApis()).length
       assert.equal(actual, expected, countDriftMessage('cloud', expected, actual))
     })

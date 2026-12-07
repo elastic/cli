@@ -7,9 +7,9 @@ requires:
   serverless: true
   stack: true
 ---
-"slo bulk-delete-status-op":
+"slo bulk-delete-status":
   - do:
       catch: missing
-      slo.bulk_delete_status_op:
+      slo.bulk_delete_status:
         space_id: default
         task_id: "non-existent-task-id"
