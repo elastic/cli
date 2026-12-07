@@ -46835,7 +46835,7 @@
                       "name": "index",
                       "type": "string",
                       "required": false,
-                      "summary": "An index expression that restricts which indices are considered, for example `metrics-generic.prometheus-*`.\nIf you omit it, the default expression `metrics-*` is used.\nOnly indices with `index.mode: time_series` are considered.\nAn alias is accepted and index privileges are checked against that alias name."
+                      "summary": "An index expression that restricts which metrics indices are considered, for example `metrics-generic.prometheus-*`.\nIf you omit it, the default expression `metrics-*` is used.\nOnly indices with `index.mode: time_series` are considered.\nAn alias is accepted and index privileges are checked against that alias name.\nThe call also reads `exemplars-*` data streams derived from metrics data streams in that scope: for each `metrics-<name>` data stream, it reads `exemplars-<name>`.\nA standalone time-series index, such as `metrics-prod`, has no matching exemplars data stream.\nPrivileges must cover those exemplars streams as well."
                     },
                     {
                       "role": "flag",
@@ -79602,7 +79602,7 @@
                       "name": "overrides",
                       "type": "string",
                       "required": false,
-                      "summary": "Override settings that are defined in the agent policy. Input, output permissions and OpenTelemetry collector settings (receivers, exporters, processors, connectors, extensions, service) cannot be overridden. The override option should be used only in unusual circumstances and not as a routine procedure."
+                      "summary": "Override settings that are defined in the agent policy. Input, output permissions and OpenTelemetry collector settings (receivers, exporters, processors, connectors, extensions, service) cannot be overridden. Including `outputs`, `fleet`, or `agent.download` overrides also requires the Fleet **Settings: All** privilege. The override option should be used only in unusual circumstances and not as a routine procedure."
                     },
                     {
                       "role": "flag",
@@ -80004,7 +80004,7 @@
                       "name": "overrides",
                       "type": "string",
                       "required": false,
-                      "summary": "Override settings that are defined in the agent policy. Input, output permissions and OpenTelemetry collector settings (receivers, exporters, processors, connectors, extensions, service) cannot be overridden. The override option should be used only in unusual circumstances and not as a routine procedure."
+                      "summary": "Override settings that are defined in the agent policy. Input, output permissions and OpenTelemetry collector settings (receivers, exporters, processors, connectors, extensions, service) cannot be overridden. Including `outputs`, `fleet`, or `agent.download` overrides also requires the Fleet **Settings: All** privilege. The override option should be used only in unusual circumstances and not as a routine procedure."
                     },
                     {
                       "role": "flag",
@@ -112866,14 +112866,14 @@
                       "name": "input",
                       "type": "string",
                       "required": true,
-                      "summary": "Input data to resume the execution with."
+                      "summary": "Input data to resume the execution with. At a breakpoint, an empty object continues with the step's current input and a non-empty object replaces it. Replacing it requires permission to edit the workflow, and `manage_security` if the workflow runs as a service account (`settings.run_as`)."
                     },
                     {
                       "role": "flag",
                       "name": "step-execution-id",
                       "type": "string",
                       "required": false,
-                      "summary": "Step execution ID of the HITL wait to claim. When omitted, the server looks up the waiting step."
+                      "summary": "Step execution ID of the HITL wait or breakpoint pause to claim. When omitted, the server looks up the waiting step."
                     },
                     {
                       "role": "flag",
@@ -113521,6 +113521,13 @@
                   ],
                   "name": "post-workflows-test",
                   "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "debug",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Debug options for the test run: step mocks and breakpoints. Debugging a saved workflow requires permission to edit it. Debugging a workflow that runs as a service account (`settings.run_as`) also requires the `manage_security` cluster privilege."
+                    },
                     {
                       "role": "flag",
                       "name": "inputs",
