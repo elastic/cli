@@ -92,7 +92,7 @@ function extractPathTokens (path: string): string[] {
  * - `path` starts with `/`
  * - if `input` is provided:
  *   - every `{param}` token in the path has a corresponding property with `x-found-in: "path"`
- *   - every property with `x-found-in: "path"` has a matching `{param}` token in the path
+ *   - every property with `x-found-in: "path"` has a matching `{param}` token in the path or in an `x-urls` path
  *
  * @throws {Error} if any validation rule is violated
  */
@@ -120,8 +120,16 @@ export function validateApiDefinition (def: EsApiDefinition): SchemaArgDefinitio
   const tokens = new Set(extractPathTokens(def.path))
   const args = extractSchemaArgs(def.input)
   const pathFields = new Set(args.filter((a) => a.foundIn === 'path').map((a) => a.schemaKey))
+  const urls = def.input['x-urls']
+  if (Array.isArray(urls)) {
+    for (const url of urls) {
+      if (url != null && typeof url === 'object' && typeof (url as { path?: unknown }).path === 'string') {
+        for (const token of extractPathTokens((url as { path: string }).path)) tokens.add(token)
+      }
+    }
+  }
 
-  for (const token of tokens) {
+  for (const token of extractPathTokens(def.path)) {
     if (!pathFields.has(token)) {
       throw new Error(
         `path param {${token}} in definition "${def.name}" has no input field with x-found-in: "path" -- ` +

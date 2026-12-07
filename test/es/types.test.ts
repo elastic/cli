@@ -155,6 +155,47 @@ describe('validateApiDefinition', () => {
     assert.throws(() => validateApiDefinition(def), /x-found-in.*path|path.*template.*index/i)
   })
 
+  it('accepts a path field that appears only on an x-urls variant', () => {
+    const def: EsApiDefinition = {
+      ...validBase(),
+      name: 'stats',
+      namespace: 'cluster',
+      path: '/_cluster/stats',
+      input: {
+        ...schema({ node_id: { type: 'string', 'x-found-in': 'path' } }),
+        'x-urls': [
+          { path: '/_cluster/stats', methods: ['GET'] },
+          { path: '/_cluster/stats/nodes/{node_id}', methods: ['GET'] },
+        ],
+      },
+    }
+    assert.doesNotThrow(() => validateApiDefinition(def))
+  })
+
+  it('rejects a path field when x-urls does not contain its token', () => {
+    const def: EsApiDefinition = {
+      ...validBase(),
+      path: '/_cluster/stats',
+      input: {
+        ...schema({ node_id: { type: 'string', 'x-found-in': 'path' } }),
+        'x-urls': [{ path: '/_cluster/stats', methods: ['GET'] }, { path: '../{other}' }],
+      },
+    }
+    assert.throws(() => validateApiDefinition(def), /node_id/)
+  })
+
+  it('ignores an x-urls value that is not a list', () => {
+    const def: EsApiDefinition = {
+      ...validBase(),
+      path: '/_cluster/stats',
+      input: {
+        ...schema({ node_id: { type: 'string', 'x-found-in': 'path' } }),
+        'x-urls': '{node_id}',
+      },
+    }
+    assert.throws(() => validateApiDefinition(def), /node_id/)
+  })
+
   it('allows an optional x-found-in: "path" field if it has a {token} in path', () => {
     const def: EsApiDefinition = {
       ...validBase(),
