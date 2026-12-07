@@ -125197,6 +125197,223 @@
             }
           ],
           "summary": "Manage Elastic Serverless projects and resources"
+        },
+        {
+          "segment": "monitoring",
+          "commands": [],
+          "namespaces": [
+            {
+              "segment": "insights",
+              "commands": [
+                {
+                  "path": [
+                    "cloud",
+                    "monitoring",
+                    "insights"
+                  ],
+                  "name": "search-insights",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "resource-type",
+                      "type": "enum",
+                      "required": true,
+                      "summary": "The type of the resource.",
+                      "enumValues": [
+                        "deployments",
+                        "projects",
+                        "clusters"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "resource-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The resource ID (Deployment ID, Serverless project ID, or Connected cluster ID)\nto get insights for. It must be a resource of the type given in `resourceType`.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "from",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The start of the time window, either in ISO 8601 format with seconds and a `Z` or\noffset time zone, or as a UNIX epoch in milliseconds. The bound is inclusive.\nInsights that are still open or that closed at or after this time are included.\nDefaults to 24 hours before the time of the request.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "to",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The end of the time window, either in ISO 8601 format with seconds and a `Z` or\noffset time zone, or as a UNIX epoch in milliseconds. The bound is inclusive.\nOnly insights that started at or before this time are included.\nDefaults to the time of the request. Must not be earlier than `from`.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "order",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "By default, the most recent insights are returned first.\nUse `asc` to return the oldest insights first. The value is case-sensitive.\n",
+                      "enumValues": [
+                        "asc",
+                        "desc"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "cursor",
+                      "type": "string",
+                      "required": false,
+                      "summary": "When paginating over a list of insights, the cursor found in the previous page\nleads to the next page of insights. When this parameter is set, the search\ncriteria and the order of the request that returned the cursor are used, and all\nthe other parameters except `size` are validated but otherwise ignored. The cursor is\nan opaque value: pass it back exactly as received, and do not parse it or build one\nyourself, because its format can change without notice.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "size",
+                      "type": "number",
+                      "required": false,
+                      "summary": "When paginating over a list of insights, the number of insights to return.\nDefaults to 1000 when omitted. Values above 5000 are hard capped to 5000.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "rules",
+                      "type": "array",
+                      "required": false,
+                      "summary": "The IDs of the rules whose insights to return. Values are matched case-insensitively.\nThe list of rule IDs is available at https://ela.st/autoops-insights.\nAn unknown rule ID is rejected with a `400` error.\nWhich rules can raise insights depends on the resource type in the URL.\n",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "severities",
+                      "type": "array",
+                      "required": false,
+                      "summary": "The severities of the insights to return. Values are case-sensitive and lowercase.\nThe severity matched is the one recorded when the insight was raised, which can\ndiffer from `autoops.severity` if the severity of the rule changed afterwards.\n",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "include-closed",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "A boolean indicating whether closed insights should also be returned."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "actionable-only",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, only insights with at least one recommended action are returned."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tags",
+                      "type": "array",
+                      "required": false,
+                      "summary": "The tags to match. A tag matches the whole value of a tag of the insight,\ncase-insensitively. The available insight tags depend on the rule and on the\nresource type in the URL, and they are namespaced, for example\n`domain:performance` or `scope:node`. The list of tags is available at\nhttps://ela.st/autoops-insights.\n",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "modified-only",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, the `from` and `to` time window is matched against the time each insight\nwas last updated (`event.updated`) instead of its start and end times. Only the latest\nupdate time of the insight is considered, so an insight that was open during the time\nwindow is not returned if it was updated again after `to`. The `include_closed`\nsetting still applies.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Search insights",
+                  "intent": {
+                    "destructive": false,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "monitoring",
+                    "insights"
+                  ],
+                  "name": "get-insight-by-id",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "resource-type",
+                      "type": "enum",
+                      "required": true,
+                      "summary": "The type of the resource.",
+                      "enumValues": [
+                        "deployments",
+                        "projects",
+                        "clusters"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "resource-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The resource ID (Deployment ID, Serverless project ID, or Connected cluster ID)\nthat the insight belongs to. It must be a resource of the type given in `resourceType`.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "insight-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the insight, as returned in `event.id`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Get insight by ID",
+                  "intent": {
+                    "destructive": false,
+                    "requiresAuth": true
+                  }
+                }
+              ],
+              "namespaces": [],
+              "summary": "Cloud monitoring insights commands"
+            }
+          ],
+          "summary": "Elastic Cloud Monitoring (AutoOps) for deployments, projects, and connected clusters"
         }
       ],
       "summary": "Manage Elastic Cloud (hosted deployments and serverless projects)"
