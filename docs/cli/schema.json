@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "elastic",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "reservedMetaCommands": [
     "cli-schema"
   ],
@@ -15001,11 +15001,76 @@
                   "name": "stats",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "include-remotes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "Include remote cluster data into the response"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "timeout",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Period to wait for each node to respond.\nIf a node does not respond before its timeout expires, the response does not include its stats.\nHowever, timed out nodes are included in the response’s `_nodes.failed` property. Defaults to no timeout."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "node-id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of node filters used to limit returned information. Defaults to all nodes in the cluster.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "error-trace",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filter-path",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "human",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "pretty",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Get cluster statistics.",
@@ -30618,7 +30683,7 @@
                     },
                     {
                       "role": "flag",
-                      "name": "chat-completion-request",
+                      "name": "chat-completion",
                       "type": "string",
                       "required": true
                     },
@@ -30702,7 +30767,7 @@
                     },
                     {
                       "role": "flag",
-                      "name": "chat-completion-request",
+                      "name": "chat-completion",
                       "type": "string",
                       "required": true
                     },
@@ -46317,6 +46382,825 @@
             {
               "segment": "prometheus",
               "commands": [
+                {
+                  "path": [
+                    "stack",
+                    "es",
+                    "prometheus"
+                  ],
+                  "name": "label-values",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "match[]",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Repeated series selectors, for example `up{job=\"prometheus\"}`. If you omit all of them, every series in the time range is considered.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "start",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The start of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to 24 hours before `end`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "end",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The end of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "limit",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The maximum number of label values to return.\n`0` means no limit from the request.\nThe cluster can still truncate the response with the `esql.query.result_truncation_max_size` setting."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "name",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The name of the label."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "index",
+                      "type": "string",
+                      "required": false,
+                      "summary": "An index expression that restricts which indices are considered, for example `metrics-generic.prometheus-*`.\nIf you omit it, the default expression `metrics-*` is used.\nOnly indices with `index.mode: time_series` are considered.\nAn alias is accepted and index privileges are checked against that alias name."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "error-trace",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filter-path",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "human",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "pretty",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Get Prometheus label values.",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "es",
+                    "prometheus"
+                  ],
+                  "name": "labels",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "match[]",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Repeated series selectors, for example `up{job=\"prometheus\"}`. If you omit all of them, every series in the time range is considered.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "start",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The start of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to 24 hours before `end`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "end",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The end of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "limit",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The maximum number of label names to return.\n`0` means no limit from the request.\nThe cluster can still truncate the response with the `esql.query.result_truncation_max_size` setting."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "index",
+                      "type": "string",
+                      "required": false,
+                      "summary": "An index expression that restricts which indices are considered, for example `metrics-generic.prometheus-*`.\nIf you omit it, the default expression `metrics-*` is used.\nOnly indices with `index.mode: time_series` are considered.\nAn alias is accepted and index privileges are checked against that alias name."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "error-trace",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filter-path",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "human",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "pretty",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Get Prometheus label names.",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "es",
+                    "prometheus"
+                  ],
+                  "name": "metadata",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "metric",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Restricts the response to one metric name."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "limit",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The maximum number of distinct metrics to return.\n`0` means no limit from the request.\nThe cluster can still truncate the response with the `esql.query.result_truncation_max_size` setting."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "limit-per-metric",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The maximum number of metadata entries to return for each metric.\n`0` means no limit from the request.\nThe cluster can still truncate the response with the `esql.query.result_truncation_max_size` setting."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "index",
+                      "type": "string",
+                      "required": false,
+                      "summary": "An index expression that restricts which indices are considered, for example `metrics-generic.prometheus-*`.\nIf you omit it, the default expression `metrics-*` is used.\nOnly indices with `index.mode: time_series` are considered.\nAn alias is accepted and index privileges are checked against that alias name."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "error-trace",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filter-path",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "human",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "pretty",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Get Prometheus metric metadata.",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "es",
+                    "prometheus"
+                  ],
+                  "name": "query",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "query",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The PromQL expression to evaluate."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "time",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The evaluation instant, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "limit",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The maximum number of series to return.\n`0` means no limit from the request.\nThe cluster can still truncate the response at `esql.query.timeseries_result_truncation_max_size`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "timeout",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The evaluation timeout, as a number of seconds or a duration such as `30s`.\nIt must be positive: `0` is rejected with status code `400`.\nThe default and the maximum are the `xpack.prometheus.query.timeout` cluster setting.\nA request can only lower that cap.\nSet the cluster setting to `-1` to remove the default and the maximum; a positive `timeout` is then uncapped.\nWhen the timeout elapses, the response is `503` with `errorType` `timeout`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "index",
+                      "type": "string",
+                      "required": false,
+                      "summary": "An index expression that restricts which indices are considered, for example `metrics-generic.prometheus-*`.\nIf you omit it, the default expression `metrics-*` is used.\nOnly indices with `index.mode: time_series` are considered.\nAn alias is accepted and index privileges are checked against that alias name."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "error-trace",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filter-path",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "human",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "pretty",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Run a PromQL instant query.",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "es",
+                    "prometheus"
+                  ],
+                  "name": "query-exemplars",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "query",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The PromQL expression that selects the series."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "start",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The start of the range, as an RFC 3339 timestamp or Unix time in seconds."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "end",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The end of the range, as an RFC 3339 timestamp or Unix time in seconds."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "timeout",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The evaluation timeout, as a number of seconds or a duration such as `30s`.\nIt must be positive: `0` is rejected with status code `400`.\nThe default and the maximum are the `xpack.prometheus.query.timeout` cluster setting.\nA request can only lower that cap.\nSet the cluster setting to `-1` to remove the default and the maximum; a positive `timeout` is then uncapped.\nWhen the timeout elapses, the response is `503` with `errorType` `timeout`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "index",
+                      "type": "string",
+                      "required": false,
+                      "summary": "An index expression that restricts which metrics indices are considered, for example `metrics-generic.prometheus-*`.\nIf you omit it, the default expression `metrics-*` is used.\nOnly indices with `index.mode: time_series` are considered.\nAn alias is accepted and index privileges are checked against that alias name.\nThe call also reads `exemplars-*` data streams derived from metrics data streams in that scope: for each `metrics-<name>` data stream, it reads `exemplars-<name>`.\nA standalone time-series index, such as `metrics-prod`, has no matching exemplars data stream.\nPrivileges must cover those exemplars streams as well."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "error-trace",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filter-path",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "human",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "pretty",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Query Prometheus exemplars.",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "es",
+                    "prometheus"
+                  ],
+                  "name": "query-range",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "query",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The PromQL expression to evaluate."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "start",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The start of the range, as an RFC 3339 timestamp or Unix time in seconds."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "end",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The end of the range, as an RFC 3339 timestamp or Unix time in seconds."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "step",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The resolution between samples, as a number of seconds or a duration such as `30s` or `1h30m`.\nIf `(end - start) / step` is greater than 11,000, or the division overflows, the response is `400` with `errorType` `bad_data`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "limit",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The maximum number of series to return.\n`0` means no limit from the request.\nThe cluster can still truncate the response at `esql.query.timeseries_result_truncation_max_size`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "timeout",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The evaluation timeout, as a number of seconds or a duration such as `30s`.\nIt must be positive: `0` is rejected with status code `400`.\nThe default and the maximum are the `xpack.prometheus.query.timeout` cluster setting.\nA request can only lower that cap.\nSet the cluster setting to `-1` to remove the default and the maximum; a positive `timeout` is then uncapped.\nWhen the timeout elapses, the response is `503` with `errorType` `timeout`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "index",
+                      "type": "string",
+                      "required": false,
+                      "summary": "An index expression that restricts which indices are considered, for example `metrics-generic.prometheus-*`.\nIf you omit it, the default expression `metrics-*` is used.\nOnly indices with `index.mode: time_series` are considered.\nAn alias is accepted and index privileges are checked against that alias name."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "error-trace",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filter-path",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "human",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "pretty",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Run a PromQL range query.",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "es",
+                    "prometheus"
+                  ],
+                  "name": "remote-write",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "write-message",
+                      "type": "string",
+                      "required": true,
+                      "summary": "A Prometheus remote write 1.0 `WriteRequest` protobuf message, usually snappy-compressed."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "dataset",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The data stream dataset. The value is sanitized rather than rejected."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "namespace",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The data stream namespace. The value is sanitized rather than rejected."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "error-trace",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filter-path",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "human",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "pretty",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Ingest Prometheus remote write data.",
+                  "intent": {
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "es",
+                    "prometheus"
+                  ],
+                  "name": "series",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "match[]",
+                      "type": "array",
+                      "required": true,
+                      "summary": "Repeated series selectors, for example `up{job=\"prometheus\"}`. At least one is required.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "start",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The start of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to 24 hours before `end`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "end",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The end of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "limit",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The maximum number of series to return.\n`0` means no limit from the request.\nThe cluster can still truncate the response with the `esql.query.result_truncation_max_size` setting."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "index",
+                      "type": "string",
+                      "required": false,
+                      "summary": "An index expression that restricts which indices are considered, for example `metrics-generic.prometheus-*`.\nIf you omit it, the default expression `metrics-*` is used.\nOnly indices with `index.mode: time_series` are considered.\nAn alias is accepted and index privileges are checked against that alias name."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "error-trace",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` Elasticsearch will include the full stack trace of errors\nwhen they occur."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filter-path",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Comma-separated list of filters in dot notation which reduce the response\nreturned by Elasticsearch.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "human",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When set to `true` will return statistics in a format suitable for humans.\nFor example `\"exists_time\": \"1h\"` for humans and\n`\"exists_time_in_millis\": 3600000` for computers. When disabled the human\nreadable values will be omitted. This makes sense for responses being consumed\nonly by machines."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "pretty",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If set to `true` the returned JSON will be \"pretty-formatted\". Only use\nthis option for debugging only."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Find Prometheus series.",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
                 {
                   "path": [
                     "stack",
@@ -67886,10 +68770,24 @@
                     },
                     {
                       "role": "flag",
+                      "name": "enabled",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "Whether the action policy is enabled. Defaults to `true` when omitted. A disabled policy is saved but is not applied to alerts until you enable it."
+                    },
+                    {
+                      "role": "flag",
                       "name": "grouping",
                       "type": "string",
                       "required": false,
                       "summary": "How matched alerts are batched into notifications. Absent falls back to `per_alert`; send `null` on PATCH to clear it. The mode decides the rest of the block, so a PATCH replaces it whole: send the complete mode variant rather than a single field."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The action policy ID. If omitted, Kibana generates one. If a policy with this ID already exists, the request returns a 409 error. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -68223,7 +69121,7 @@
                       "name": "id",
                       "type": "string",
                       "required": true,
-                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. Chosen at creation and permanent — it cannot be changed afterwards. Re-using the id of a deleted resource is allowed but discouraged: execution history, change history, and alerts recorded under that id are retained and are attributed to the new resource. Ids appear in URLs and logs, so keep them free of sensitive data."
+                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -68275,7 +69173,7 @@
                       "name": "id",
                       "type": "string",
                       "required": true,
-                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. Chosen at creation and permanent — it cannot be changed afterwards. Re-using the id of a deleted resource is allowed but discouraged: execution history, change history, and alerts recorded under that id are retained and are attributed to the new resource. Ids appear in URLs and logs, so keep them free of sensitive data."
+                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -68320,7 +69218,7 @@
                       "name": "id",
                       "type": "string",
                       "required": true,
-                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. Chosen at creation and permanent — it cannot be changed afterwards. Re-using the id of a deleted resource is allowed but discouraged: execution history, change history, and alerts recorded under that id are retained and are attributed to the new resource. Ids appear in URLs and logs, so keep them free of sensitive data."
+                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -68405,7 +69303,7 @@
                       "name": "id",
                       "type": "string",
                       "required": true,
-                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. Chosen at creation and permanent — it cannot be changed afterwards. Re-using the id of a deleted resource is allowed but discouraged: execution history, change history, and alerts recorded under that id are retained and are attributed to the new resource. Ids appear in URLs and logs, so keep them free of sensitive data."
+                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -68421,6 +69319,13 @@
                       "required": true,
                       "summary": "The list of destinations. At least one is required. Each one can appear at most once.",
                       "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "enabled",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "Whether the action policy is enabled. Unlike the other fields in this body, omitting it does not clear it. When the request creates the policy it defaults to `true`. When the request replaces an existing policy, omitting it keeps the current state and supplying it enables or disables the policy, the same as `_enable` or `_disable`. A disabled policy is saved but is not applied to alerts until you enable it."
                     },
                     {
                       "role": "flag",
@@ -68493,7 +69398,7 @@
                       "name": "id",
                       "type": "string",
                       "required": true,
-                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. Chosen at creation and permanent — it cannot be changed afterwards. Re-using the id of a deleted resource is allowed but discouraged: execution history, change history, and alerts recorded under that id are retained and are attributed to the new resource. Ids appear in URLs and logs, so keep them free of sensitive data."
+                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -68535,7 +69440,7 @@
                       "name": "id",
                       "type": "string",
                       "required": true,
-                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. Chosen at creation and permanent — it cannot be changed afterwards. Re-using the id of a deleted resource is allowed but discouraged: execution history, change history, and alerts recorded under that id are retained and are attributed to the new resource. Ids appear in URLs and logs, so keep them free of sensitive data."
+                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -68577,7 +69482,7 @@
                       "name": "id",
                       "type": "string",
                       "required": true,
-                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. Chosen at creation and permanent — it cannot be changed afterwards. Re-using the id of a deleted resource is allowed but discouraged: execution history, change history, and alerts recorded under that id are retained and are attributed to the new resource. Ids appear in URLs and logs, so keep them free of sensitive data."
+                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -68626,7 +69531,7 @@
                       "name": "id",
                       "type": "string",
                       "required": true,
-                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. Chosen at creation and permanent — it cannot be changed afterwards. Re-using the id of a deleted resource is allowed but discouraged: execution history, change history, and alerts recorded under that id are retained and are attributed to the new resource. Ids appear in URLs and logs, so keep them free of sensitive data."
+                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -68668,7 +69573,7 @@
                       "name": "id",
                       "type": "string",
                       "required": true,
-                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. Chosen at creation and permanent — it cannot be changed afterwards. Re-using the id of a deleted resource is allowed but discouraged: execution history, change history, and alerts recorded under that id are retained and are attributed to the new resource. Ids appear in URLs and logs, so keep them free of sensitive data."
+                      "summary": "The ID of the action policy. Copy it from the response when you create a policy, fetch one policy, or fetch the policy list. You can't change it after creation. Avoid reusing a deleted policy's ID: the new policy inherits its execution history and throttling state. IDs appear in URLs and logs, so don't include sensitive data."
                     },
                     {
                       "role": "flag",
@@ -69576,6 +70481,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "enabled",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "Whether the rule is enabled. Defaults to `true` when omitted. A disabled rule is saved but does not run until you enable it."
+                    },
+                    {
+                      "role": "flag",
                       "name": "grouping",
                       "type": "string",
                       "required": false
@@ -69614,6 +70526,13 @@
                       "name": "query",
                       "type": "string",
                       "required": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "reason",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Alert reason configuration. Only allowed when kind is \"alert\". `template` is the alert reason template, for example \"CPU on {{data.host.name}} was {{data.cpu_pct}}%.\" Whitespace is preserved. Empty or whitespace-only templates are rejected. Omit to leave it unset. Null is not accepted."
                     },
                     {
                       "role": "flag",
@@ -70342,6 +71261,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "reason",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Alert reason configuration. Only allowed when kind is \"alert\". `template` is the alert reason template, for example \"CPU on {{data.host.name}} was {{data.cpu_pct}}%.\" Whitespace is preserved. Empty or whitespace-only templates are rejected. Omit to preserve the current value; send null to clear it."
+                    },
+                    {
+                      "role": "flag",
                       "name": "recovery",
                       "type": "string",
                       "required": false,
@@ -70422,7 +71348,7 @@
                       "name": "enabled",
                       "type": "boolean",
                       "required": false,
-                      "summary": "Whether the rule is enabled. On create, defaults to `true` when omitted. On replace, omitting this field preserves the existing enabled state."
+                      "summary": "Whether the rule is enabled. Unlike the other fields in this body, omitting it does not clear it. When the request creates the rule it defaults to `true`. When the request replaces an existing rule, omitting it keeps the current state and supplying it enables or disables the rule, the same as `_enable` or `_disable`. A disabled rule is saved but does not run until you enable it."
                     },
                     {
                       "role": "flag",
@@ -70457,6 +71383,13 @@
                       "name": "query",
                       "type": "string",
                       "required": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "reason",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Alert reason configuration. Only allowed when kind is \"alert\". `template` is the alert reason template, for example \"CPU on {{data.host.name}} was {{data.cpu_pct}}%.\" Whitespace is preserved. Empty or whitespace-only templates are rejected. Omit to leave it unset on create or clear it when replacing an existing rule. Null is not accepted."
                     },
                     {
                       "role": "flag",
@@ -74337,13 +75270,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "memory-enabled",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "Whether this AI index accepts memory writes. Defaults to true when omitted. Deprecated and ignored in Serverless and in Elastic 9.7 and later."
-                    },
-                    {
-                      "role": "flag",
                       "name": "sources",
                       "type": "array",
                       "required": false,
@@ -74413,6 +75339,13 @@
                       "type": "string",
                       "required": true,
                       "summary": "The ES|QL query to run. Its FROM decides which Elasticsearch indices are read (normally `ai-index-*`); the server adds the space filter and a row limit."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "user-id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "When set, limits reads to documents with this `user_id` and documents with no `user_id`. When omitted, no user filter is applied."
                     },
                     {
                       "role": "flag",
@@ -74598,13 +75531,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "memory-enabled",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "Whether this AI index accepts memory writes. Defaults to true when omitted. Deprecated and ignored in Serverless and in Elastic 9.7 and later."
-                    },
-                    {
-                      "role": "flag",
                       "name": "sources",
                       "type": "array",
                       "required": false,
@@ -74666,6 +75592,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "user-id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "When set, limits reads to documents with this `user_id` and documents with no `user_id`. When omitted, no user filter is applied."
+                    },
+                    {
+                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -74691,6 +75624,202 @@
                     "destructive": false,
                     "idempotent": true,
                     "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "context-engine"
+                  ],
+                  "name": "post-context-engine-memory-forget",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "ids",
+                      "type": "array",
+                      "required": true,
+                      "summary": "The ids of the memories to forget. The route collapses duplicates.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "user-id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The user the memories belong to, as a Kibana user profile UID, or `service_account:<id>` for a service account. Omit this field to use the caller. Naming another user requires `contextEngine:manage_memory`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Forget session memories",
+                  "intent": {
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "context-engine"
+                  ],
+                  "name": "post-context-engine-memory-remember",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "ai-index-ids",
+                      "type": "array",
+                      "required": false,
+                      "summary": "The AI indices that dreaming promotes the memory into. Each must exist in this space, and the caller requires the Elasticsearch `write` privilege on its backing index.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "attributes",
+                      "type": "string",
+                      "required": false,
+                      "summary": "String hints about the memory for dreaming. Accepts up to 50 entries, with non-blank keys of 1 to 256 characters."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "content",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The memory text. Elasticsearch indexes this field for semantic search."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The id of an existing memory to revise. The revision replaces the memory in full and returns 404 if the memory does not exist, was forgotten, or belongs to another user or space. Omit this field to generate a new id."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "session-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The session the memory comes from."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "user-id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The user the memory belongs to, as a Kibana user profile UID, or `service_account:<id>` for a service account. Omit this field to use the caller. Naming another user requires `contextEngine:manage_memory`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Remember a session memory",
+                  "intent": {
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "context-engine"
+                  ],
+                  "name": "post-context-engine-memory-save-event",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "ai-index-ids",
+                      "type": "array",
+                      "required": false,
+                      "summary": "The AI indices the agent could use in the session. Each must exist in this space, and the caller needs the Elasticsearch `write` privilege on its backing index.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "events",
+                      "type": "array",
+                      "required": true,
+                      "summary": "The events to save.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "session-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The session the events belong to."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "user-id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The user the events belong to, as a Kibana user profile UID, or `service_account:<id>` for a service account. Defaults to the caller. Naming another user requires `contextEngine:manage_memory`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Save session events",
+                  "intent": {
                     "requiresAuth": true
                   }
                 }
@@ -74928,6 +76057,58 @@
                     "kb",
                     "dashboards"
                   ],
+                  "name": "delete-dashboard",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The dashboard ID, as returned by the create or search endpoints."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Delete a dashboard",
+                  "intent": {
+                    "destructive": true,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "dashboards"
+                  ],
                   "name": "get-dashboard",
                   "parameters": [
                     {
@@ -75098,58 +76279,6 @@
                   "summary": "Upsert a dashboard",
                   "intent": {
                     "destructive": false,
-                    "idempotent": true,
-                    "scope": "global",
-                    "requiresAuth": true
-                  }
-                },
-                {
-                  "path": [
-                    "stack",
-                    "kb",
-                    "dashboards"
-                  ],
-                  "name": "delete-dashboard",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "id",
-                      "type": "string",
-                      "required": true,
-                      "summary": "The dashboard ID, as returned by the create or search endpoints."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "yes",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "confirm destructive action without prompting"
-                    }
-                  ],
-                  "summary": "Delete a dashboard",
-                  "intent": {
-                    "destructive": true,
                     "idempotent": true,
                     "scope": "global",
                     "requiresAuth": true
@@ -76221,6 +77350,14 @@
                     },
                     {
                       "role": "flag",
+                      "name": "spaces",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
                       "name": "time-field",
                       "type": "string",
                       "required": false
@@ -76398,6 +77535,14 @@
                       "type": "string",
                       "required": false,
                       "summary": "The name of the data view. Example: \"Sample data view\"."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "spaces",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true,
+                      "elementType": "string"
                     },
                     {
                       "role": "flag",
@@ -78318,6 +79463,7 @@
                       "name": "download-source-ids",
                       "type": "array",
                       "required": false,
+                      "summary": "An ordered list of agent binary download sources. When downloading an upgrade, Elastic Agent tries them in order until a download succeeds. Elastic Agent versions earlier than 9.6.0 only use the first source. All sources use the first source's proxy, SSL, authentication, and `reserve_diskspace` settings. If the first source uses a proxy, Fleet uses the proxy's SSL settings instead of the source's. An empty list uses the default download source. On update, omitting this field keeps the current list. If you set only the deprecated `download_source_id`, Fleet replaces the list with that source, or clears it if the value is `null`.",
                       "repeatable": true,
                       "elementType": "string"
                     },
@@ -78456,7 +79602,7 @@
                       "name": "overrides",
                       "type": "string",
                       "required": false,
-                      "summary": "Override settings that are defined in the agent policy. Input settings cannot be overridden. The override option should be used only in unusual circumstances and not as a routine procedure."
+                      "summary": "Override settings that are defined in the agent policy. Input, output permissions and OpenTelemetry collector settings (receivers, exporters, processors, connectors, extensions, service) cannot be overridden. Including `outputs`, `fleet`, or `agent.download` overrides also requires the Fleet **Settings: All** privilege. The override option should be used only in unusual circumstances and not as a routine procedure."
                     },
                     {
                       "role": "flag",
@@ -78719,6 +79865,7 @@
                       "name": "download-source-ids",
                       "type": "array",
                       "required": false,
+                      "summary": "An ordered list of agent binary download sources. When downloading an upgrade, Elastic Agent tries them in order until a download succeeds. Elastic Agent versions earlier than 9.6.0 only use the first source. All sources use the first source's proxy, SSL, authentication, and `reserve_diskspace` settings. If the first source uses a proxy, Fleet uses the proxy's SSL settings instead of the source's. An empty list uses the default download source. On update, omitting this field keeps the current list. If you set only the deprecated `download_source_id`, Fleet replaces the list with that source, or clears it if the value is `null`.",
                       "repeatable": true,
                       "elementType": "string"
                     },
@@ -78857,7 +80004,7 @@
                       "name": "overrides",
                       "type": "string",
                       "required": false,
-                      "summary": "Override settings that are defined in the agent policy. Input settings cannot be overridden. The override option should be used only in unusual circumstances and not as a routine procedure."
+                      "summary": "Override settings that are defined in the agent policy. Input, output permissions and OpenTelemetry collector settings (receivers, exporters, processors, connectors, extensions, service) cannot be overridden. Including `outputs`, `fleet`, or `agent.download` overrides also requires the Fleet **Settings: All** privilege. The override option should be used only in unusual circumstances and not as a routine procedure."
                     },
                     {
                       "role": "flag",
@@ -82681,6 +83828,13 @@
                   "parameters": [
                     {
                       "role": "flag",
+                      "name": "acknowledge-agent-version-incompatibility",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, create or upgrade the package policy even though some active agents on its agent policies don't satisfy the package's agent version condition. Without it, the request is rejected, because those agents would stop collecting the integration's data. The `force` flag does not bypass this check."
+                    },
+                    {
+                      "role": "flag",
                       "name": "additional-datastreams-permissions",
                       "type": "array",
                       "required": false,
@@ -83038,6 +84192,13 @@
                       "type": "string",
                       "required": false,
                       "summary": "ID of the cloud onboarding instance that manages the package policies. Required to change package policies managed by a cloud onboarding instance; only the onboarding flow is expected to set it. Requests that change a managed package policy without a matching ID are rejected with a 400 error, and `force` does not bypass this check. A bulk delete that includes such a package policy is rejected as a whole."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "acknowledge-agent-version-incompatibility",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, create or upgrade the package policy even though some active agents on its agent policies don't satisfy the package's agent version condition. Without it, the request is rejected, because those agents would stop collecting the integration's data. The `force` flag does not bypass this check."
                     },
                     {
                       "role": "flag",
@@ -84532,7 +85693,14 @@
                       "name": "callback-id",
                       "type": "string",
                       "required": true,
-                      "summary": "ID of the callback record, as issued to the stack."
+                      "summary": "ID of the callback record, as issued to the launched deployment."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "origin-proof",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The proof that the report was sent from the account of the reported role and stack: a signed STS `GetCallerIdentity` request, made by the callback function with the callback id and the SHA-256 of the reported values among its signed headers. Kibana forwards it to the regional STS endpoint; whoever answers identifies the signer. Optional while stacks launched before the proof was sent can still report."
                     },
                     {
                       "role": "flag",
@@ -84959,6 +86127,13 @@
                   "parameters": [
                     {
                       "role": "flag",
+                      "name": "acknowledge-agent-version-incompatibility",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, create or upgrade the package policy even though some active agents on its agent policies don't satisfy the package's agent version condition. Without it, the request is rejected, because those agents would stop collecting the integration's data. The `force` flag does not bypass this check."
+                    },
+                    {
+                      "role": "flag",
                       "name": "additional-datastreams-permissions",
                       "type": "array",
                       "required": false,
@@ -85316,6 +86491,13 @@
                       "type": "string",
                       "required": false,
                       "summary": "ID of the cloud onboarding instance that manages the package policies. Required to change package policies managed by a cloud onboarding instance; only the onboarding flow is expected to set it. Requests that change a managed package policy without a matching ID are rejected with a 400 error, and `force` does not bypass this check. A bulk delete that includes such a package policy is rejected as a whole."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "acknowledge-agent-version-incompatibility",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, create or upgrade the package policy even though some active agents on its agent policies don't satisfy the package's agent version condition. Without it, the request is rejected, because those agents would stop collecting the integration's data. The `force` flag does not bypass this check."
                     },
                     {
                       "role": "flag",
@@ -85826,6 +87008,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "auth",
+                      "type": "string",
+                      "required": false,
+                      "summary": "How the output authenticates with the OTLP endpoint. `auth_header` and `custom_header` send the credential set in `secrets.auth.credential` in a request header. `azure` sends a Microsoft Entra ID token that the collector requests itself: it requires the `http/protobuf` protocol, an `https://` URL for `endpoint` and for every signal endpoint that is set, and it cannot be used with `otlp_exporter.tls.insecure_skip_verify`. `otlp_exporter.headers` cannot include `Authorization` for `auth_header` and `azure`. `azure` requires an Elastic Agent on 9.3 or later. Not accepted for the managed OTLP endpoint."
+                    },
+                    {
+                      "role": "flag",
                       "name": "otlp-exporter",
                       "type": "string",
                       "required": false
@@ -86290,6 +87479,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "auth",
+                      "type": "string",
+                      "required": false,
+                      "summary": "How the output authenticates with the OTLP endpoint. `auth_header` and `custom_header` send the credential set in `secrets.auth.credential` in a request header. `azure` sends a Microsoft Entra ID token that the collector requests itself: it requires the `http/protobuf` protocol, an `https://` URL for `endpoint` and for every signal endpoint that is set, and it cannot be used with `otlp_exporter.tls.insecure_skip_verify`. `otlp_exporter.headers` cannot include `Authorization` for `auth_header` and `azure`. `azure` requires an Elastic Agent on 9.3 or later. Not accepted for the managed OTLP endpoint."
+                    },
+                    {
+                      "role": "flag",
                       "name": "otlp-exporter",
                       "type": "string",
                       "required": false
@@ -86496,6 +87692,13 @@
                         "simplified",
                         "legacy"
                       ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "acknowledge-agent-version-incompatibility",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, create or upgrade the package policy even though some active agents on its agent policies don't satisfy the package's agent version condition. Without it, the request is rejected, because those agents would stop collecting the integration's data. The `force` flag does not bypass this check."
                     },
                     {
                       "role": "flag",
@@ -86917,6 +88120,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "acknowledge-agent-version-incompatibility",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, create or upgrade the package policy even though some active agents on its agent policies don't satisfy the package's agent version condition. Without it, the request is rejected, because those agents would stop collecting the integration's data. The `force` flag does not bypass this check."
+                    },
+                    {
+                      "role": "flag",
                       "name": "additional-datastreams-permissions",
                       "type": "array",
                       "required": false,
@@ -87190,6 +88400,13 @@
                   ],
                   "name": "post-fleet-package-policies-upgrade",
                   "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "acknowledge-agent-version-incompatibility",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, create or upgrade the package policy even though some active agents on its agent policies don't satisfy the package's agent version condition. Without it, the request is rejected, because those agents would stop collecting the integration's data. The `force` flag does not bypass this check."
+                    },
                     {
                       "role": "flag",
                       "name": "acknowledge-breaking-changes",
@@ -89727,6 +90944,136 @@
               ],
               "namespaces": [],
               "summary": "Kibana ml API commands"
+            },
+            {
+              "segment": "model-management",
+              "commands": [
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "model-management"
+                  ],
+                  "name": "get-model-management-feature-settings",
+                  "parameters": [
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    }
+                  ],
+                  "summary": "Get feature settings",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "model-management"
+                  ],
+                  "name": "put-model-management-feature-settings",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "features",
+                      "type": "array",
+                      "required": true,
+                      "summary": "The model assignments for each AI feature, up to 30 features. Each feature can appear once. A feature left out of a full replacement loses its saved assignment and returns to normal model selection. To learn how Kibana chooses models, refer to [Manage access to AI features](https://www.elastic.co/docs/explore-analyze/ai-features/manage-access-to-ai-assistant).",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Replace feature settings",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "model-management"
+                  ],
+                  "name": "put-model-management-feature-settings-feature-id",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "feature-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The AI feature to update, for example `agent_builder`. Must be a registered feature or one already in the saved settings."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "endpoints",
+                      "type": "array",
+                      "required": true,
+                      "summary": "The inference endpoints the feature uses, in order of preference. The first endpoint that can be resolved is used by default; IDs that do not resolve are skipped. Up to 30 endpoints. An empty list saves an explicit choice of no endpoints.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Update one feature setting",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                }
+              ],
+              "namespaces": [],
+              "summary": "Kibana model-management API commands"
             },
             {
               "segment": "observabilityaiassistant",
@@ -98891,6 +100238,14 @@
                     },
                     {
                       "role": "flag",
+                      "name": "entity-sources",
+                      "type": "array",
+                      "required": false,
+                      "summary": "The rule-based data sources (entity store or index) the watchlist should have after the update, at most one of each type. Omit it to leave the data sources as they are; an empty array removes them. A watchlist that is not managed can have only one rule-based source in this array; its integration sources are not counted and are not changed. An entity store source requires a non-empty `queryRule`. An index source requires Elasticsearch `read` privileges on its `indexPattern` (and encrypted saved objects to be configured on self-managed deployments), and accepts a `range`; `range` is ignored for entity store sources. Managed data sources are not changed.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
                       "name": "managed",
                       "type": "boolean",
                       "required": false,
@@ -102889,10 +104244,17 @@
                     },
                     {
                       "role": "flag",
+                      "name": "tags",
+                      "type": "string",
+                      "required": false,
+                      "summary": "A JSON-encoded array of tags to filter live query history. A comma-separated list is also accepted when the value is not valid JSON. Scheduled query runs have no tags, so they are left out when this filter is set."
+                    },
+                    {
+                      "role": "flag",
                       "name": "source-filters",
                       "type": "string",
                       "required": false,
-                      "summary": "Comma-separated list of source types to include. Valid values are `live`, `rule`, and `scheduled`."
+                      "summary": "Comma-separated list of source types to include. Valid values are `live`, `rule`, `scheduled`, and `workflow`."
                     },
                     {
                       "role": "flag",
@@ -103062,7 +104424,7 @@
                       "name": "alert-ids",
                       "type": "array",
                       "required": false,
-                      "summary": "A list of alert IDs associated with the live query.",
+                      "summary": "A list of alert IDs associated with the live query. At most 100 distinct IDs are accepted. Every ID must refer to an alert you can read; otherwise the request fails with a 404. IDs must not be empty.",
                       "repeatable": true,
                       "elementType": "string"
                     },
@@ -103394,6 +104756,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "with-effective-policy-ids",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "Set to `true` to include `effective_policy_ids` for each pack. Reads Fleet integrations, so leave it unset when you do not need it."
+                    },
+                    {
+                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -103605,6 +104974,13 @@
                       "type": "string",
                       "required": true,
                       "summary": "The pack ID."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "with-effective-policy-ids",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "Set to `true` to include `effective_policy_ids`. Reads Fleet integrations, so leave it unset when you do not need it."
                     },
                     {
                       "role": "flag",
@@ -104331,6 +105707,13 @@
                       "type": "string",
                       "required": false,
                       "summary": "The kuery to filter the results by."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "es-filters",
+                      "type": "string",
+                      "required": false,
+                      "summary": "A JSON-encoded array of Kibana filters, such as the search bar filter pills, to apply to the results. A value that is not valid JSON or not a filters array returns a 400 error."
                     },
                     {
                       "role": "flag",
@@ -105764,7 +107147,76 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "find-slos-op",
+                  "name": "get-slo-global-settings-op",
+                  "parameters": [
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    }
+                  ],
+                  "summary": "Get the global SLO settings",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "slo"
+                  ],
+                  "name": "update-slo-global-settings-op",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "sli-retention",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The SLI retention settings. The request replaces the whole block."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Update the global SLO settings",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "slo"
+                  ],
+                  "name": "find-slos",
                   "parameters": [
                     {
                       "role": "flag",
@@ -105877,7 +107329,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "create-slo-op",
+                  "name": "create-slo",
                   "parameters": [
                     {
                       "role": "flag",
@@ -105996,14 +107448,14 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "bulk-delete-op",
+                  "name": "bulk-delete",
                   "parameters": [
                     {
                       "role": "flag",
                       "name": "list",
                       "type": "array",
                       "required": true,
-                      "summary": "An array of SLO Definition id",
+                      "summary": "An array of SLO definition IDs",
                       "repeatable": true,
                       "elementType": "string"
                     },
@@ -106040,14 +107492,14 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "bulk-delete-status-op",
+                  "name": "bulk-delete-status",
                   "parameters": [
                     {
                       "role": "flag",
                       "name": "task-id",
                       "type": "string",
                       "required": true,
-                      "summary": "The task id of the bulk delete operation"
+                      "summary": "The task ID of the bulk delete operation"
                     },
                     {
                       "role": "flag",
@@ -106085,7 +107537,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "delete-rollup-data-op",
+                  "name": "delete-rollup-data",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106098,7 +107550,7 @@
                       "name": "list",
                       "type": "array",
                       "required": true,
-                      "summary": "An array of slo ids",
+                      "summary": "An array of SLO IDs",
                       "repeatable": true,
                       "elementType": "string"
                     },
@@ -106142,7 +107594,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "bulk-snapshot-op",
+                  "name": "bulk-snapshot",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106192,7 +107644,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "get-definitions-op",
+                  "name": "get-definitions",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106280,14 +107732,14 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "delete-slo-instances-op",
+                  "name": "delete-slo-instances",
                   "parameters": [
                     {
                       "role": "flag",
                       "name": "list",
                       "type": "array",
                       "required": true,
-                      "summary": "An array of slo id and instance id",
+                      "summary": "An array of SLO ID and instance ID pairs",
                       "repeatable": true
                     },
                     {
@@ -106323,7 +107775,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "delete-slo-op",
+                  "name": "delete-slo",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106375,7 +107827,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "get-slo-op",
+                  "name": "get-slo",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106437,7 +107889,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "update-slo-op",
+                  "name": "update-slo",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106553,7 +108005,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "reset-slo-op",
+                  "name": "reset-slo",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106595,7 +108047,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "get-snapshot-op",
+                  "name": "get-snapshot",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106657,7 +108109,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "disable-slo-op",
+                  "name": "disable-slo",
                   "parameters": [
                     {
                       "role": "flag",
@@ -106699,7 +108151,7 @@
                     "kb",
                     "slo"
                   ],
-                  "name": "enable-slo-op",
+                  "name": "enable-slo",
                   "parameters": [
                     {
                       "role": "flag",
@@ -107536,12 +108988,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "draft",
-                      "type": "boolean",
-                      "required": false
-                    },
-                    {
-                      "role": "flag",
                       "name": "status",
                       "type": "enum",
                       "required": false,
@@ -107678,108 +109124,6 @@
                     }
                   ],
                   "summary": "Update ingest stream settings",
-                  "intent": {
-                    "destructive": false,
-                    "idempotent": true,
-                    "scope": "global",
-                    "requiresAuth": true
-                  }
-                },
-                {
-                  "path": [
-                    "stack",
-                    "kb",
-                    "streams"
-                  ],
-                  "name": "get-streams-name-query",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "name",
-                      "type": "string",
-                      "required": true,
-                      "summary": "The name of the query stream."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
-                  "summary": "Get query stream settings",
-                  "intent": {
-                    "destructive": false,
-                    "idempotent": true,
-                    "scope": "global",
-                    "requiresAuth": true
-                  }
-                },
-                {
-                  "path": [
-                    "stack",
-                    "kb",
-                    "streams"
-                  ],
-                  "name": "put-streams-name-query",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "name",
-                      "type": "string",
-                      "required": true,
-                      "summary": "The name of the query stream."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "field-descriptions",
-                      "type": "string",
-                      "required": false
-                    },
-                    {
-                      "role": "flag",
-                      "name": "query",
-                      "type": "string",
-                      "required": true
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
-                  "summary": "Upsert query stream settings",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -109968,6 +111312,373 @@
               "summary": "Kibana user-session API commands"
             },
             {
+              "segment": "vega",
+              "commands": [
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "vega"
+                  ],
+                  "name": "get-vega",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "page",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The page of results to return."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "per-page",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The number of results to return per page."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "query",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Filters results by `title` and `description` using Elasticsearch [`simple_query_string`](https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-simple-query-string-query) syntax. Multi-word terms require all words to match."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tags",
+                      "type": "array",
+                      "required": false,
+                      "summary": "A tag ID to include. Accepts a single tag ID or multiple tag IDs. When multiple are specified, library items matching any of the tag IDs are included.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "excluded-tags",
+                      "type": "array",
+                      "required": false,
+                      "summary": "A tag ID to exclude. Accepts a single tag ID or multiple tag IDs. When multiple are specified, library items matching any of the tag IDs are excluded.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tag-names",
+                      "type": "array",
+                      "required": false,
+                      "summary": "A tag name to include. Accepts a single tag name or multiple tag names. When multiple are specified, library items matching any of the tag names are included. If the same name is shared by multiple tags, items matching any of those tags are included.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "excluded-tag-names",
+                      "type": "array",
+                      "required": false,
+                      "summary": "A tag name to exclude. Accepts a single tag name or multiple tag names. When multiple are specified, library items matching any of the tag names are excluded. If the same name is shared by multiple tags, items matching any of those tags are excluded.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "List Vega library items",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "vega"
+                  ],
+                  "name": "post-vega",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "description",
+                      "type": "string",
+                      "required": false,
+                      "summary": "A short description of the Vega library item."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filters",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Filters. Applied together with the dashboard filters to Elasticsearch and ES|QL data sources that use `%context%: true`, and to Elasticsearch data sources that use `%dashboard_context-*%` placeholders.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "query",
+                      "type": "string",
+                      "required": false,
+                      "summary": "KQL or Lucene query. Applied together with the dashboard query to Elasticsearch and ES|QL data sources that use `%context%: true`, and to Elasticsearch data sources that use `%dashboard_context-*%` placeholders."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "spec",
+                      "type": "string",
+                      "required": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tags",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Tag IDs associated with this library item.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "title",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The Vega library item title."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Create a Vega library item",
+                  "intent": {
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "vega"
+                  ],
+                  "name": "delete-vega-id",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The Vega library item ID, as returned by the create or search endpoints, or the ID you chose when you created the item with the upsert endpoint."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Delete a Vega library item",
+                  "intent": {
+                    "destructive": true,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "vega"
+                  ],
+                  "name": "get-vega-id",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The Vega library item ID, as returned by the create or search endpoints, or the ID you chose when you created the item with the upsert endpoint."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Get a Vega library item",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "vega"
+                  ],
+                  "name": "put-vega-id",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The unique ID of the Vega library item to create or update. A new ID must contain only lowercase letters, numbers, hyphens, and underscores."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "description",
+                      "type": "string",
+                      "required": false,
+                      "summary": "A short description of the Vega library item."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filters",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Filters. Applied together with the dashboard filters to Elasticsearch and ES|QL data sources that use `%context%: true`, and to Elasticsearch data sources that use `%dashboard_context-*%` placeholders.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "query",
+                      "type": "string",
+                      "required": false,
+                      "summary": "KQL or Lucene query. Applied together with the dashboard query to Elasticsearch and ES|QL data sources that use `%context%: true`, and to Elasticsearch data sources that use `%dashboard_context-*%` placeholders."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "spec",
+                      "type": "string",
+                      "required": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tags",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Tag IDs associated with this library item.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "title",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The Vega library item title."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Upsert a Vega library item",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                }
+              ],
+              "namespaces": [],
+              "summary": "Kibana vega API commands"
+            },
+            {
               "segment": "visualizations",
               "commands": [
                 {
@@ -110057,9 +111768,172 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "body",
+                      "name": "breakdown-by",
                       "type": "string",
                       "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "data-source",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "description",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The description of the chart. Optional. Any string value or undefined."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filters",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "ignore-global-filters",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When `true`, ignores global filters when fetching data for this layer. Defaults to `false`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "metrics",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of metric configurations (minimum 1)",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "query",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "sampling",
+                      "type": "number",
+                      "required": false,
+                      "summary": "Sampling factor between 0 (no sampling) and 1 (full sampling)."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "styling",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tags",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Tag IDs to associate with this visualization.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "title",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The title of the chart displayed in the panel. Optional. Any string value or undefined."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "type",
+                      "type": "enum",
+                      "required": true,
+                      "enumValues": [
+                        "waffle"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "metric",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "axis",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "layers",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Chart layers",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "legend",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "x",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Breakdown dimension configuration using date histogram, terms, numeric histogram, value ranges, or custom filters."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "y",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Breakdown dimension configuration using date histogram, terms, numeric histogram, value ranges, or custom filters."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tag-by",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "region",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "rows",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of operations to split the datatable rows by",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "split-metrics-by",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of operations to split the metric columns by",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "group-by",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of breakdown dimensions (minimum 1)",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "group-breakdown-by",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of group breakdown dimensions (minimum 1)",
+                      "repeatable": true
                     },
                     {
                       "role": "flag",
@@ -110085,6 +111959,58 @@
                   ],
                   "summary": "Create visualization",
                   "intent": {
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "visualizations"
+                  ],
+                  "name": "delete-visualization",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The visualization identifier, as returned by the create or search endpoints."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Delete visualization",
+                  "intent": {
+                    "destructive": true,
+                    "idempotent": true,
+                    "scope": "global",
                     "requiresAuth": true
                   }
                 },
@@ -110150,12 +112076,175 @@
                     },
                     {
                       "role": "flag",
-                      "name": "body",
+                      "name": "breakdown-by",
                       "type": "string",
                       "required": false
                     },
                     {
                       "role": "flag",
+                      "name": "data-source",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "description",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The description of the chart. Optional. Any string value or undefined."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "filters",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "ignore-global-filters",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When `true`, ignores global filters when fetching data for this layer. Defaults to `false`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "metrics",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of metric configurations (minimum 1)",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "query",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "sampling",
+                      "type": "number",
+                      "required": false,
+                      "summary": "Sampling factor between 0 (no sampling) and 1 (full sampling)."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "styling",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tags",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Tag IDs to associate with this visualization.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "title",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The title of the chart displayed in the panel. Optional. Any string value or undefined."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "type",
+                      "type": "enum",
+                      "required": true,
+                      "enumValues": [
+                        "waffle"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "metric",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "axis",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "layers",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Chart layers",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "legend",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "x",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Breakdown dimension configuration using date histogram, terms, numeric histogram, value ranges, or custom filters."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "y",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Breakdown dimension configuration using date histogram, terms, numeric histogram, value ranges, or custom filters."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tag-by",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "region",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "rows",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of operations to split the datatable rows by",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "split-metrics-by",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of operations to split the metric columns by",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "group-by",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of breakdown dimensions (minimum 1)",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "group-breakdown-by",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Array of group breakdown dimensions (minimum 1)",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -110176,61 +112265,9 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Update visualization",
+                  "summary": "Upsert visualization",
                   "intent": {
                     "destructive": false,
-                    "idempotent": true,
-                    "scope": "global",
-                    "requiresAuth": true
-                  }
-                },
-                {
-                  "path": [
-                    "stack",
-                    "kb",
-                    "visualizations"
-                  ],
-                  "name": "delete-visualization",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "id",
-                      "type": "string",
-                      "required": true,
-                      "summary": "The visualization identifier, as returned by the create or search endpoints."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "yes",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "confirm destructive action without prompting"
-                    }
-                  ],
-                  "summary": "Delete visualization",
-                  "intent": {
-                    "destructive": true,
                     "idempotent": true,
                     "scope": "global",
                     "requiresAuth": true
@@ -110829,14 +112866,14 @@
                       "name": "input",
                       "type": "string",
                       "required": true,
-                      "summary": "Input data to resume the execution with."
+                      "summary": "Input data to resume the execution with. At a breakpoint, an empty object continues with the step's current input and a non-empty object replaces it. Replacing it requires permission to edit the workflow, and `manage_security` if the workflow runs as a service account (`settings.run_as`)."
                     },
                     {
                       "role": "flag",
                       "name": "step-execution-id",
                       "type": "string",
                       "required": false,
-                      "summary": "Step execution ID of the HITL wait to claim. When omitted, the server looks up the waiting step."
+                      "summary": "Step execution ID of the HITL wait or breakpoint pause to claim. When omitted, the server looks up the waiting step."
                     },
                     {
                       "role": "flag",
@@ -111484,6 +113521,13 @@
                   ],
                   "name": "post-workflows-test",
                   "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "debug",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Debug options for the test run: step mocks and breakpoints. Debugging a saved workflow requires permission to edit it. Debugging a workflow that runs as a service account (`settings.run_as`) also requires the `manage_security` cluster privilege."
+                    },
                     {
                       "role": "flag",
                       "name": "inputs",
@@ -115607,6 +117651,62 @@
                     "hosted",
                     "deployments"
                   ],
+                  "name": "migrate-deployment-byok",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "deployment-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "Identifier for the Deployment"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "key-resource-path",
+                      "type": "string",
+                      "required": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Migrate Deployment BYOK",
+                  "intent": {
+                    "destructive": true,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "hosted",
+                    "deployments"
+                  ],
                   "name": "get-deployment-certificate-authority",
                   "parameters": [
                     {
@@ -119464,6 +121564,13 @@
                   "parameters": [
                     {
                       "role": "flag",
+                      "name": "region",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The region identifier. For example, `gcp-us-central1` or `aws-us-east-1`."
+                    },
+                    {
+                      "role": "flag",
                       "name": "show-deleted",
                       "type": "boolean",
                       "required": false,
@@ -119734,12 +121841,8 @@
                         {
                           "role": "flag",
                           "name": "optimized-for",
-                          "type": "enum",
-                          "required": false,
-                          "enumValues": [
-                            "general_purpose",
-                            "vector"
-                          ]
+                          "type": "string",
+                          "required": false
                         },
                         {
                           "role": "flag",
@@ -123094,6 +125197,223 @@
             }
           ],
           "summary": "Manage Elastic Serverless projects and resources"
+        },
+        {
+          "segment": "monitoring",
+          "commands": [],
+          "namespaces": [
+            {
+              "segment": "insights",
+              "commands": [
+                {
+                  "path": [
+                    "cloud",
+                    "monitoring",
+                    "insights"
+                  ],
+                  "name": "search-insights",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "resource-type",
+                      "type": "enum",
+                      "required": true,
+                      "summary": "The type of the resource.",
+                      "enumValues": [
+                        "deployments",
+                        "projects",
+                        "clusters"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "resource-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The resource ID (Deployment ID, Serverless project ID, or Connected cluster ID)\nto get insights for. It must be a resource of the type given in `resourceType`.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "from",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The start of the time window, either in ISO 8601 format with seconds and a `Z` or\noffset time zone, or as a UNIX epoch in milliseconds. The bound is inclusive.\nInsights that are still open or that closed at or after this time are included.\nDefaults to 24 hours before the time of the request.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "to",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The end of the time window, either in ISO 8601 format with seconds and a `Z` or\noffset time zone, or as a UNIX epoch in milliseconds. The bound is inclusive.\nOnly insights that started at or before this time are included.\nDefaults to the time of the request. Must not be earlier than `from`.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "order",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "By default, the most recent insights are returned first.\nUse `asc` to return the oldest insights first. The value is case-sensitive.\n",
+                      "enumValues": [
+                        "asc",
+                        "desc"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "cursor",
+                      "type": "string",
+                      "required": false,
+                      "summary": "When paginating over a list of insights, the cursor found in the previous page\nleads to the next page of insights. When this parameter is set, the search\ncriteria and the order of the request that returned the cursor are used, and all\nthe other parameters except `size` are validated but otherwise ignored. The cursor is\nan opaque value: pass it back exactly as received, and do not parse it or build one\nyourself, because its format can change without notice.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "size",
+                      "type": "number",
+                      "required": false,
+                      "summary": "When paginating over a list of insights, the number of insights to return.\nDefaults to 1000 when omitted. Values above 5000 are hard capped to 5000.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "rules",
+                      "type": "array",
+                      "required": false,
+                      "summary": "The IDs of the rules whose insights to return. Values are matched case-insensitively.\nThe list of rule IDs is available at https://ela.st/autoops-insights.\nAn unknown rule ID is rejected with a `400` error.\nWhich rules can raise insights depends on the resource type in the URL.\n",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "severities",
+                      "type": "array",
+                      "required": false,
+                      "summary": "The severities of the insights to return. Values are case-sensitive and lowercase.\nThe severity matched is the one recorded when the insight was raised, which can\ndiffer from `autoops.severity` if the severity of the rule changed afterwards.\n",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "include-closed",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "A boolean indicating whether closed insights should also be returned."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "actionable-only",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, only insights with at least one recommended action are returned."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tags",
+                      "type": "array",
+                      "required": false,
+                      "summary": "The tags to match. A tag matches the whole value of a tag of the insight,\ncase-insensitively. The available insight tags depend on the rule and on the\nresource type in the URL, and they are namespaced, for example\n`domain:performance` or `scope:node`. The list of tags is available at\nhttps://ela.st/autoops-insights.\n",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "modified-only",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, the `from` and `to` time window is matched against the time each insight\nwas last updated (`event.updated`) instead of its start and end times. Only the latest\nupdate time of the insight is considered, so an insight that was open during the time\nwindow is not returned if it was updated again after `to`. The `include_closed`\nsetting still applies.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Search insights",
+                  "intent": {
+                    "destructive": false,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "monitoring",
+                    "insights"
+                  ],
+                  "name": "get-insight-by-id",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "resource-type",
+                      "type": "enum",
+                      "required": true,
+                      "summary": "The type of the resource.",
+                      "enumValues": [
+                        "deployments",
+                        "projects",
+                        "clusters"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "resource-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The resource ID (Deployment ID, Serverless project ID, or Connected cluster ID)\nthat the insight belongs to. It must be a resource of the type given in `resourceType`.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "insight-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the insight, as returned in `event.id`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Get insight by ID",
+                  "intent": {
+                    "destructive": false,
+                    "requiresAuth": true
+                  }
+                }
+              ],
+              "namespaces": [],
+              "summary": "Cloud monitoring insights commands"
+            }
+          ],
+          "summary": "Elastic Cloud Monitoring (AutoOps) for deployments, projects, and connected clusters"
         }
       ],
       "summary": "Manage Elastic Cloud (hosted deployments and serverless projects)"

@@ -118,7 +118,7 @@ jobs:
             fi
             BUILD_URL=$(grep -oE 'https://buildkite.com/elastic/elastic-cli/builds/[0-9]+' /tmp/comment.txt | head -n 1 || true)
           fi
-          gh pr view "$PR" --json isCrossRepository,headRefName,labels > /tmp/pr-meta.json
+          gh pr view "$PR" --json isCrossRepository,isDraft,headRefName,headRefOid,labels > /tmp/pr-meta.json
           if [ "$(jq -r '.isCrossRepository' /tmp/pr-meta.json)" = true ]; then
             echo "Fork PR"
             exit 0
@@ -127,31 +127,37 @@ jobs:
             echo "Memory skill PR"
             exit 0
           fi
+          if [ "$(jq -r '.isDraft' /tmp/pr-meta.json)" = true ]; then
+            echo "Draft PR"
+            exit 0
+          fi
+          HEAD_SHA=$(jq -r '.headRefOid // empty' /tmp/pr-meta.json)
+          if [ "${EVENT_NAME:-}" = "status" ] && [ -n "$HEAD_SHA" ] && [ "${STATUS_SHA:-}" != "$HEAD_SHA" ]; then
+            echo "Stale status SHA (${STATUS_SHA:-} != ${HEAD_SHA})"
+            exit 0
+          fi
           : > /tmp/excerpt.txt
           : > /tmp/context.txt
           JOB_NAME='functional'
           if [ -n "$BUILD_URL" ] && [ -n "${BUILDKITE_API_TOKEN:-}" ]; then
-            if node /tmp/repair-loop.mjs fetch-bk-failure "$BUILD_URL" /tmp/bk-fail.json; then
-              JOB_NAME=$(jq -r '.jobName // "functional"' /tmp/bk-fail.json)
-              jq -r '.summary // empty' /tmp/bk-fail.json > /tmp/excerpt.txt
-              jq -r '.context // .summary // empty' /tmp/bk-fail.json > /tmp/context.txt
+            if ! node /tmp/repair-loop.mjs fetch-bk-failure "$BUILD_URL" /tmp/bk-fail.json; then
+              echo "Buildkite build did not fail or could not be fetched"
+              exit 0
             fi
+            JOB_NAME=$(jq -r '.jobName // "functional"' /tmp/bk-fail.json)
+            jq -r '.summary // empty' /tmp/bk-fail.json > /tmp/excerpt.txt
+            jq -r 'if (.context // "") != "" then .context else (.summary // empty) end' /tmp/bk-fail.json > /tmp/context.txt
           fi
           if [ ! -s /tmp/context.txt ] && [ -s /tmp/comment.txt ]; then
             cp /tmp/comment.txt /tmp/context.txt
           fi
-          node /tmp/repair-loop.mjs cited-paths /tmp/context.txt > /tmp/cited.json
-          META=$(gh pr view "$PR" --json isDraft,headRefOid,headRepository,headRepositoryOwner,isCrossRepository)
-          DRAFT=$(printf '%s' "$META" | jq -r '.isDraft')
-          HEAD_SHA=$(printf '%s' "$META" | jq -r '.headRefOid // empty')
-          CROSS=$(printf '%s' "$META" | jq -r '.isCrossRepository')
-          if [ "$DRAFT" = true ]; then
-            echo "Draft PR"
+          if [ ! -s /tmp/context.txt ]; then
+            echo "No failure context"
             exit 0
           fi
+          node /tmp/repair-loop.mjs cited-paths /tmp/context.txt > /tmp/cited.json
           SAME_REPO=1
-          if [ "$CROSS" = true ]; then SAME_REPO=0; fi
-          LABELS=$(gh pr view "$PR" --json labels --jq '[.labels[].name] | join(",")')
+          LABELS=$(jq -r '[(.labels // [])[].name] | join(",")' /tmp/pr-meta.json)
           SKIP_LOOP=0
           STOP_REPAIR=0
           AUTO_LOOP=0
@@ -209,8 +215,18 @@ jobs:
           echo "apply=0" >> "$GITHUB_OUTPUT"
           echo "rerun=0" >> "$GITHUB_OUTPUT"
           COMMENT_TAG='<!-- bk-repair-loop -->'
+          RERUN_TAG='<!-- bk-rerun -->'
+          gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
+            --jq '.[] | .body // empty' > /tmp/all-comments.txt || true
+          ALREADY_RERAN=0
+          if grep -Fq "$RERUN_TAG" /tmp/all-comments.txt; then
+            ALREADY_RERAN=1
+          fi
           upsert_sticky() {
             local body="$1"
+            if [ "$ALREADY_RERAN" = "1" ] && ! printf '%s\n' "$body" | grep -Fq "$RERUN_TAG"; then
+              body=$(printf '%s\n\n%s' "$body" "$RERUN_TAG")
+            fi
             EXISTING=$(gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
               --jq ".[] | select((.user.login == \"github-actions[bot]\" or .user.login == \"elastic-vault-github-plugin-prod[bot]\") and (.body | startswith(\"${COMMENT_TAG}\"))) | .id" \
               | head -n 1 || true)
@@ -343,9 +359,7 @@ jobs:
             echo "No apply or rerun"
             exit 0
           fi
-          gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
-            --jq '.[] | .body // empty' > /tmp/all-comments.txt || true
-          if grep -q '<!-- bk-rerun -->' /tmp/all-comments.txt; then
+          if [ "$ALREADY_RERAN" = "1" ]; then
             echo "Already rebuilt once"
             exit 0
           fi
@@ -428,16 +442,23 @@ jobs:
           fi
           COMMENT_TAG='<!-- bk-repair-loop -->'
           RERUN_TAG='<!-- bk-rerun -->'
+          EXISTING=$(gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
+            --jq ".[] | select((.user.login == \"github-actions[bot]\" or .user.login == \"elastic-vault-github-plugin-prod[bot]\") and (.body | startswith(\"${COMMENT_TAG}\"))) | .id" \
+            | head -n 1 || true)
+          CURRENT=""
+          if [ -n "$EXISTING" ]; then
+            CURRENT=$(gh api "repos/${GH_REPO}/issues/comments/${EXISTING}" --jq '.body // empty')
+            if printf '%s\n' "$CURRENT" | grep -Fq "$RERUN_TAG"; then
+              echo "Already rebuilt once"
+              exit 0
+            fi
+          fi
           node scripts/repair-loop.mjs rebuild-bk "$BUILD_URL" > /tmp/rebuild.json || true
           LINE=$(jq -r '.note // empty' /tmp/rebuild.json)
           if [ -z "$LINE" ]; then
             LINE='Rebuild skipped: no usable Buildkite API response. Rebuild the failed jobs in the Buildkite UI.'
           fi
-          EXISTING=$(gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
-            --jq ".[] | select((.user.login == \"github-actions[bot]\" or .user.login == \"elastic-vault-github-plugin-prod[bot]\") and (.body | startswith(\"${COMMENT_TAG}\"))) | .id" \
-            | head -n 1 || true)
           if [ -n "$EXISTING" ]; then
-            CURRENT=$(gh api "repos/${GH_REPO}/issues/comments/${EXISTING}" --jq '.body // empty')
             gh api -X PATCH "repos/${GH_REPO}/issues/comments/${EXISTING}" \
               -f body="$(printf '%s\n' "$CURRENT" "" "$RERUN_TAG" "$LINE")"
           else

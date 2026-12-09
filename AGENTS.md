@@ -40,6 +40,8 @@ Use `npm ci` in CI and for a clean checkout. `npm install` is fine locally. Unse
 
 After dependency changes, run `node scripts/generate-notice.mjs` and commit `NOTICE.txt` if it changed. After command or flag changes, run `npm run build:schema` and commit `docs/cli/schema.json`.
 
+When you load a new `@elastic/schemas` subpath at runtime (e.g. a new product namespace), register it in `scripts/generate-schema-loaders.mjs` or the Bun `Binary smoke` CI job fails. See `ARCHITECTURE.md` → "Lazy API Definition Loading".
+
 ### Typecheck discipline
 
 Full-repo `tsc` is heavy (peaks ~3.7 GB) and a top source of wasted recovery turns. While iterating, typecheck only the changed file/module, not the whole project; fix type errors immediately rather than letting them accumulate. Run full `npx tsc --noEmit` once before marking a task complete. When output is long, pipe through `head -30` and fix the first error first.

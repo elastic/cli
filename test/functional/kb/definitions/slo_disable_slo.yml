@@ -1,27 +1,20 @@
 # Copyright Elasticsearch B.V. and contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Kibana SLO API: create an SLO in the default space.
+# Kibana SLO API: create an SLO then disable it in the default space.
 ---
 requires:
   serverless: true
   stack: true
   serverless_project: observability
 ---
-teardown:
+setup:
   - do:
-      slo.delete_slo_op:
-        space_id: default
-        id: cli-ft-create-slo
-        ignore: [404]
----
-"slo create-slo-op":
-  - do:
-      slo.create_slo_op:
+      slo.create_slo:
         space_id: default
         body:
-          id: cli-ft-create-slo
-          name: CLI FT Create SLO
+          id: cli-ft-disable-slo
+          name: CLI FT Disable SLO
           description: Created by functional test
           indicator:
             type: sli.kql.custom
@@ -36,4 +29,16 @@ teardown:
           budgetingMethod: occurrences
           objective:
             target: 0.99
-  - match: {id: cli-ft-create-slo}
+---
+teardown:
+  - do:
+      slo.delete_slo:
+        space_id: default
+        id: cli-ft-disable-slo
+        ignore: [404]
+---
+"slo disable-slo":
+  - do:
+      slo.disable_slo:
+        space_id: default
+        id: cli-ft-disable-slo

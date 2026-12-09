@@ -265,6 +265,55 @@ describe('downloadBkFirstFailure', () => {
     }), null)
   })
 
+  it('returns null for canceled and other non-failed builds', async () => {
+    for (const state of ['canceled', 'canceling', 'passed', 'running', 'scheduled', 'blocked', 'skipped']) {
+      const result = await downloadBkFirstFailure({
+        token: 't',
+        org: 'elastic',
+        pipeline: 'elastic-cli',
+        build: '2526',
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({
+            state,
+            jobs: [
+              { id: 'u', name: 'Upload', state: 'passed', type: 'script' },
+              { id: 'es', name: 'ES functional', state: 'canceled', type: 'script' },
+              { id: 'kb', name: 'KB functional', state: 'failed', type: 'script' },
+            ],
+          }),
+        }),
+      })
+      assert.equal(result, null, state)
+    }
+  })
+
+  it('proceeds for failed/failing builds and picks timed_out jobs', async () => {
+    for (const state of ['failed', 'failing']) {
+      const result = await downloadBkFirstFailure({
+        token: 't',
+        org: 'elastic',
+        pipeline: 'elastic-cli',
+        build: '2504',
+        delayMs: 0,
+        fetchImpl: async (url) => {
+          if (String(url).endsWith('/builds/2504')) {
+            return {
+              ok: true,
+              json: async () => ({
+                state,
+                jobs: [{ id: 'j1', name: 'Cloud functional', state: 'timed_out', type: 'script' }],
+              }),
+            }
+          }
+          return { ok: true, json: async () => ({ content: 'FAIL: cloud/test.sh\n' }) }
+        },
+      })
+      assert.equal(result?.jobName, 'Cloud functional', state)
+      assert.equal(result?.summary, 'FAIL: cloud/test.sh', state)
+    }
+  })
+
   it('skips waiter jobs and does not fall back to job name FAIL', async () => {
     const result = await downloadBkFirstFailure({
       token: 't',
@@ -1017,6 +1066,23 @@ describe('apply artifact path', () => {
       const text = readFileSync(join(root, rel), 'utf8')
       assert.equal(text.includes('.repair-loop'), false, rel)
       assert.match(text, /path: repair-loop-patch/)
+    }
+  })
+
+  it('guards against canceled builds, stale SHAs, and sticky rerun tag erasure', () => {
+    const root = join(import.meta.dirname, '../..')
+    const bk = readFileSync(join(root, '.github/workflows/bk-repair-loop.yml'), 'utf8')
+    assert.match(bk, /"\$\{STATUS_SHA:-\}" != "\$HEAD_SHA"/)
+    assert.match(bk, /if ! node \/tmp\/repair-loop\.mjs fetch-bk-failure/)
+    for (const [rel, tag] of [
+      ['.github/workflows/bk-repair-loop.yml', '<!-- bk-rerun -->'],
+      ['.github/workflows/ci-repair-loop.yml', '<!-- ci-rerun -->'],
+    ]) {
+      const text = readFileSync(join(root, rel), 'utf8')
+      const rerunTagIdx = text.indexOf(`RERUN_TAG='${tag}'`)
+      const upsertIdx = text.indexOf('upsert_sticky()')
+      assert.equal(rerunTagIdx !== -1 && upsertIdx !== -1 && rerunTagIdx < upsertIdx, true, rel)
+      assert.match(text, /ALREADY_RERAN=1/, rel)
     }
   })
 })
