@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline'
 import assert from 'node:assert/strict'
 import { getResolvedConfig } from './config/store.ts'
 import { extractSchemaArgs, validateSchemaArgs } from './lib/json-schema-args.ts'
+import { isPlainObject } from './lib/type-guards.ts'
 import type { SchemaArgDefinition } from './lib/json-schema-args.ts'
 import { pickFields, parseFieldList, applyTemplate, TemplateAgainstPrimitiveError } from './lib/output-transform.ts'
 import { validateName, hasGlobalJsonFlag, configureErrorOutput, commandPath, isCommandAllowed, stripTransportMeta } from './factory-core.ts'
@@ -452,6 +453,8 @@ interface MergedInput {
   input: unknown
   rawBodyValues: Record<string, RawJsonValue>
   sortParsedKeys: Set<string>
+  /** The command's positional fills input fields, so a JSON root that is not an object is rejected, null included. */
+  strictRoot: boolean
 }
 
 /** Merges schema-derived CLI flag values over the JSON input; flags win. */
@@ -542,17 +545,27 @@ function mergeFlagsIntoInput (
     }
   }
 
-  const positionalKey = positionalArg?.inputKey
+  // A positional that fills input fields (inputKey or toInput) stands in for their flags: it wins over JSON input
+  // like a flag, and giving it with the flag of a field it fills is an error rather than a silent precedence.
   const positionalInput = cmd.processedArgs[0] as string | undefined
-  if (positionalKey != null && positionalInput !== undefined) {
-    if (positionalKey in cliInput) {
-      const flag = schemaArgs.find((a) => a.schemaKey === positionalKey)?.cliFlag ?? positionalKey
+  const fromPositional = positionalInput === undefined
+    ? undefined
+    : positionalArg?.toInput != null
+      ? positionalArg.toInput(positionalInput)
+      : positionalArg?.inputKey != null ? { [positionalArg.inputKey]: positionalInput } : undefined
+  for (const key of Object.keys(fromPositional ?? {})) {
+    if (key in cliInput) {
+      const flag = schemaArgs.find((a) => a.schemaKey === key)?.cliFlag ?? key
       return cmd.error(`pass ${positionalArg!.name} either as an argument or as --${flag}, not both`)
     }
-    cliInput[positionalKey] = positionalInput
   }
+  Object.assign(cliInput, fromPositional)
 
-  if (Object.keys(cliInput).length > 0) {
+  // For those commands, a root that is not an object (null, 42, [], ...) stays as given so validation rejects it;
+  // merging would turn it into an object that passes and sends a request. Other commands keep merging into any
+  // root, as they always have.
+  const strictRoot = positionalArg?.toInput != null || positionalArg?.inputKey != null
+  if (Object.keys(cliInput).length > 0 && (!strictRoot || inputValue === undefined || isPlainObject(inputValue))) {
     inputValue = { ...(inputValue as Record<string, unknown> ?? {}), ...cliInput }
   }
 
@@ -560,7 +573,7 @@ function mergeFlagsIntoInput (
   // so that missing required fields are caught by AJV
   if (inputValue === undefined) inputValue = {}
 
-  return { input: inputValue, rawBodyValues, sortParsedKeys }
+  return { input: inputValue, rawBodyValues, sortParsedKeys, strictRoot }
 }
 
 /** Fails the invocation when the config's command policy blocks this command. */
@@ -610,7 +623,11 @@ async function validateAgainstSchema (
     validationSchema = { ...schema, properties: props }
   }
 
-  const result = validateWithJsonSchema(validationSchema, merged.input)
+  // validateWithJsonSchema reads null as "no input" (an empty config file parses to null), so a JSON null
+  // would pass a schema whose fields are all optional and silently drop the positional.
+  const result: ReturnType<typeof validateWithJsonSchema> = merged.strictRoot && merged.input === null
+    ? { success: false, errors: [{ code: 'type', path: '(root)', path_array: [], message: 'must be object' }] }
+    : validateWithJsonSchema(validationSchema, merged.input)
 
   if (!result.success) {
     if (jsonFormat === true) {

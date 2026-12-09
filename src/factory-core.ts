@@ -78,11 +78,23 @@ export interface CommandConfig {
   name: string
   description: string
   options?: OptionDefinition[]
-  /**
-   * Optional positional argument. With `inputKey`, its value fills that input schema
-   * field before validation, as an alternative to the field's flag.
-   */
-  positionalArg?: { name: string; description: string; required?: boolean; inputKey?: string }
+  /** Optional positional argument; `inputKey` and `toInput` are two ways to turn its value into input. */
+  positionalArg?: {
+    name: string
+    description: string
+    required?: boolean
+    /**
+     * Fills this input schema field with the positional value before validation, as an alternative to the
+     * field's flag. Giving both is an error.
+     */
+    inputKey?: string
+    /**
+     * Maps the positional value onto schema input fields before validation, for a value that can fill
+     * different fields, so the schema can require them and `--dry-run` rejects what a real run would.
+     * Like `inputKey`, the fields win over JSON input, and also giving one of them as a flag is an error.
+     */
+    toInput?: (value: string) => Record<string, unknown>
+  }
   handler: (parsed: ParsedResult) => HandlerResult | Promise<HandlerResult>
   /** JSON Schema object for structured input (properties carry `x-found-in` routing). */
   input?: Record<string, unknown>
