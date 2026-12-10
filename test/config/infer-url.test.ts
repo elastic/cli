@@ -43,5 +43,6 @@ describe('inferCounterpartUrl', () => {
     assert.equal(inferCounterpartUrl('https://x.es.evil.example.com', 'kibana'), undefined)
     assert.equal(inferCounterpartUrl('https://x.kb.us-east-1.aws.elastic.cloud', 'kibana'), undefined)
     assert.equal(inferCounterpartUrl('not a url', 'kibana'), undefined)
+    assert.equal(inferCounterpartUrl('https://abc123.us-west2.gcp.elastic-cloud.com', 'kibana'), undefined)
   })
 })

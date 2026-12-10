@@ -21,5 +21,5 @@ export function inferCounterpartUrl (url: string, target: Service): string | und
   const m = CLOUD_HOST.exec(parsed.hostname)
   if (m == null || m[2] === LABEL[target]) return undefined
   parsed.hostname = `${m[1]}.${LABEL[target]}.${m[3]}`
-  return `${parsed.protocol}//${parsed.host}`
+  return parsed.origin
 }
