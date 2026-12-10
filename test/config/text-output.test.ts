@@ -12,6 +12,14 @@ import { Command } from 'commander'
 import { registerConfigCommands } from '../../src/config/commands.ts'
 import { captureDuring } from '../helpers/capture.ts'
 
+const probed: string[] = []
+const realFetch = globalThis.fetch
+/** Records Kibana URL probes instead of touching the network. */
+const noNetwork = (async (url: string | URL | Request) => {
+  probed.push(String(url))
+  return new Response('{}', { status: 200 })
+}) as typeof fetch
+
 /**
  * Runs a config sub-command in-process (text mode), capturing stdout and
  * stderr and restoring process.exitCode (error envelopes set it to 1).
@@ -44,6 +52,8 @@ describe('config commands text output', () => {
     cfg = join(dir, 'cfg.yml')
   })
   after(async () => rm(dir, { recursive: true, force: true }))
+  before(() => { globalThis.fetch = noNetwork })
+  after(() => { globalThis.fetch = realFetch })
 
   it('context add prints a confirmation sentence', async () => {
     const out = await runText([
@@ -54,6 +64,10 @@ describe('config commands text output', () => {
       '--inline-secrets',
     ])
     assert.match(out, /^Context 'local' added\.\n/)
+  })
+
+  it('context add probes through the stubbed global fetch', () => {
+    assert.deepEqual(probed.map(u => new URL(u).host), ['localhost:9200'])
   })
 
   it('context list marks the current context with an asterisk', async () => {

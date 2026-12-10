@@ -244,8 +244,9 @@ async function handleContextList (options: Record<string, string | number | bool
 /**
  * When exactly one of --es-url / --kb-url is given, adds the guessed counterpart
  * URL to `updates` and returns a warning naming it, so the guess is never silent.
+ * Falls back to probing the cluster when the Elasticsearch hostname has no `es` label.
  */
-function inferCounterpartField (updates: FieldUpdate): string[] {
+async function inferCounterpartField (updates: FieldUpdate): Promise<string[]> {
   const url = (flag: string): string | undefined => updates.plains.find(p => p.field.flag === flag)?.value
   const esUrl = url('es-url')
   const kbUrl = url('kb-url')
@@ -253,10 +254,30 @@ function inferCounterpartField (updates: FieldUpdate): string[] {
   const [from, to, value] = esUrl != null
     ? ['es-url', 'kb-url', inferCounterpartUrl(esUrl, 'kibana')]
     : ['kb-url', 'es-url', inferCounterpartUrl(kbUrl!, 'elasticsearch')]
-  const field = PLAIN_FIELDS.find(f => f.flag === to)
-  if (value == null || field == null) return []
-  updates.plains.push({ field, value })
-  return [`Inferred ${field.path.join('.')}=${value} from --${from}; pass --${to} to override.`]
+  const field = PLAIN_FIELDS.find(f => f.flag === to)!
+  if (value != null) {
+    updates.plains.push({ field, value })
+    return [`Inferred ${field.path.join('.')}=${value} from --${from}; pass --${to} to override.`]
+  }
+  if (esUrl == null) return []
+  const probed = await probeKibanaUrl(esUrl, updates)
+  if (probed == null) return []
+  updates.plains.push({ field, value: probed })
+  return [`Inferred ${field.path.join('.')}=${probed} from Elasticsearch SAML settings; pass --${to} to override.`]
+}
+
+/** Best-effort: asks the cluster for its Kibana URL using the given ES credentials; undefined on any failure. */
+async function probeKibanaUrl (url: string, updates: FieldUpdate): Promise<string | undefined> {
+  const given = (flag: string): string | undefined =>
+    [...updates.plains, ...updates.secrets].find(u => u.field.flag === flag)?.value
+  const apiKey = given('es-api-key')
+  const username = given('es-username')
+  const password = given('es-password')
+  const auth = apiKey != null ? { api_key: apiKey } : username != null && password != null ? { username, password } : undefined
+  if (auth == null) return undefined
+  const { sniffKibanaUrl } = await import('../status/checks.ts')
+  const result = await sniffKibanaUrl({ url, auth })
+  return result.ok ? result.value : undefined
 }
 
 async function handleContextAdd (parsed: {
@@ -282,7 +303,7 @@ async function handleContextAdd (parsed: {
     )
   }
 
-  const inferredWarnings = inferCounterpartField(updates)
+  const inferredWarnings = await inferCounterpartField(updates)
 
   const store = inlineSecrets ? null : await getSecretStore()
   const { context: ctx, secretsLog, warnings } = await applyFieldUpdates({}, updates, name, store, inlineSecrets)
