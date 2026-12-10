@@ -74,9 +74,15 @@ describe('elastic config (integration)', () => {
     const own = join(dir, 'inferred.yml')
     const es = 'https://p-abc.es.us-east-1.aws.elastic.cloud'
     const kb = 'https://p-abc.kb.us-east-1.aws.elastic.cloud'
-    assert.equal(run(['config', 'context', 'add', 'from-es', '--config-file', own, '--es-url', es]).exitCode, 0)
-    assert.equal(run(['config', 'context', 'add', 'from-kb', '--config-file', own, '--kb-url', kb]).exitCode, 0)
-    assert.equal(run(['config', 'context', 'add', 'both', '--config-file', own, '--es-url', es, '--kb-url', 'https://custom.kb.example.com']).exitCode, 0)
+    const fromEs = run(['config', 'context', 'add', 'from-es', '--config-file', own, '--es-url', es])
+    assert.equal(fromEs.exitCode, 0)
+    assert.deepEqual((fromEs.json as { warnings: string[] }).warnings, [`Inferred kibana.url=${kb} from --es-url; pass --kb-url to override.`])
+    const fromKb = run(['config', 'context', 'add', 'from-kb', '--config-file', own, '--kb-url', kb])
+    assert.equal(fromKb.exitCode, 0)
+    assert.deepEqual((fromKb.json as { warnings: string[] }).warnings, [`Inferred elasticsearch.url=${es} from --kb-url; pass --es-url to override.`])
+    const both = run(['config', 'context', 'add', 'both', '--config-file', own, '--es-url', es, '--kb-url', 'https://custom.kb.example.com'])
+    assert.equal(both.exitCode, 0)
+    assert.deepEqual((both.json as { warnings: string[] }).warnings, [])
     const parsed = parseYaml(await readFile(own, 'utf-8')) as { contexts: Record<string, unknown> }
     assert.deepEqual(parsed.contexts['from-es'], { elasticsearch: { url: es }, kibana: { url: kb } })
     assert.deepEqual(parsed.contexts['from-kb'], { elasticsearch: { url: es }, kibana: { url: kb } })

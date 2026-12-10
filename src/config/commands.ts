@@ -241,6 +241,24 @@ async function handleContextList (options: Record<string, string | number | bool
   }
 }
 
+/**
+ * When exactly one of --es-url / --kb-url is given, adds the guessed counterpart
+ * URL to `updates` and returns a warning naming it, so the guess is never silent.
+ */
+function inferCounterpartField (updates: FieldUpdate): string[] {
+  const url = (flag: string): string | undefined => updates.plains.find(p => p.field.flag === flag)?.value
+  const esUrl = url('es-url')
+  const kbUrl = url('kb-url')
+  if ((esUrl == null) === (kbUrl == null)) return []
+  const [from, to, value] = esUrl != null
+    ? ['es-url', 'kb-url', inferCounterpartUrl(esUrl, 'kibana')]
+    : ['kb-url', 'es-url', inferCounterpartUrl(kbUrl!, 'elasticsearch')]
+  const field = PLAIN_FIELDS.find(f => f.flag === to)
+  if (value == null || field == null) return []
+  updates.plains.push({ field, value })
+  return [`Inferred ${field.path.join('.')}=${value} from --${from}; pass --${to} to override.`]
+}
+
 async function handleContextAdd (parsed: {
   options: Record<string, string | number | boolean>
   arg?: string
@@ -264,16 +282,7 @@ async function handleContextAdd (parsed: {
     )
   }
 
-  const urlOf = (flag: string): string | undefined => updates.plains.find(p => p.field.flag === flag)?.value
-  const esUrl = urlOf('es-url')
-  const kbUrl = urlOf('kb-url')
-  const inferredKb = esUrl != null && kbUrl == null ? inferCounterpartUrl(esUrl, 'kibana') : undefined
-  const inferredEs = kbUrl != null && esUrl == null ? inferCounterpartUrl(kbUrl, 'elasticsearch') : undefined
-  const inferred = inferredKb != null
-    ? { flag: 'kb-url', value: inferredKb }
-    : inferredEs != null ? { flag: 'es-url', value: inferredEs } : undefined
-  const field = PLAIN_FIELDS.find(f => f.flag === inferred?.flag)
-  if (inferred != null && field != null) updates.plains.push({ field, value: inferred.value })
+  const inferredWarnings = inferCounterpartField(updates)
 
   const store = inlineSecrets ? null : await getSecretStore()
   const { context: ctx, secretsLog, warnings } = await applyFieldUpdates({}, updates, name, store, inlineSecrets)
@@ -293,7 +302,7 @@ async function handleContextAdd (parsed: {
     action: (name in config.contexts) ? 'updated' : 'added',
     current: next.current_context,
     secrets: secretsLog,
-    warnings: [...warnings, ...result.warnings],
+    warnings: [...inferredWarnings, ...warnings, ...result.warnings],
   }
   return summary as unknown as JsonValue
 }
