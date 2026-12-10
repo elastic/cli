@@ -9,6 +9,7 @@ import {
   checkElasticsearch,
   checkKibana,
   checkCloud,
+  sniffKibanaUrl,
 } from '../../src/status/checks.ts'
 
 type FetchCall = { url: string; init: RequestInit }
@@ -397,5 +398,54 @@ describe('checkCloud', () => {
       fetchFn,
     )
     assert.deepEqual(result, { ok: true, url: 'https://api.elastic-cloud.com' })
+  })
+})
+
+describe('sniffKibanaUrl', () => {
+  const block = { url: 'https://abc.us-west2.gcp.elastic-cloud.com:443/', auth: { api_key: 'k' } }
+  const callback = (origin: string): { sp: { acs: string } } => ({ sp: { acs: `${origin}/api/security/saml/callback` } })
+  const settings = (realms: Record<string, unknown>): Response =>
+    new Response(JSON.stringify({ defaults: { xpack: { security: { authc: { realms: { saml: realms } } } } } }), { status: 200 })
+
+  it('prefers the cloud-saml-kibana realm and requests only the SAML acs defaults', async () => {
+    const { fetch: fetchFn, calls } = recordingFetch(() => settings({
+      'cloud-saml': callback('https://custom.example.dev'),
+      'cloud-saml-kibana': callback('https://dep.kb.us-west2.gcp.elastic-cloud.com'),
+    }))
+    assert.deepEqual(await sniffKibanaUrl(block, fetchFn), { ok: true, value: 'https://dep.kb.us-west2.gcp.elastic-cloud.com' })
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0]?.url, 'https://abc.us-west2.gcp.elastic-cloud.com:443/_cluster/settings?include_defaults=true&filter_path=defaults.xpack.security.authc.realms.saml.*.sp.acs')
+    assert.equal(calls[0]?.init.method, 'GET')
+    assert.equal(calls[0]?.init.redirect, 'error')
+    assert.equal((calls[0]?.init.headers as Record<string, string>)['Authorization'], 'ApiKey k')
+  })
+
+  it('falls back to another realm and keeps a non-default port', async () => {
+    const { fetch: fetchFn } = recordingFetch(() => settings({ 'my-saml': callback('https://kb.internal:5601') }))
+    assert.deepEqual(await sniffKibanaUrl(block, fetchFn), { ok: true, value: 'https://kb.internal:5601' })
+  })
+
+  it('ignores acs values that are not a Kibana SAML callback over http(s)', async () => {
+    const { fetch: fetchFn } = recordingFetch(() => settings({
+      a: { sp: { acs: 'https://idp.example.com/saml/acs' } },
+      b: callback('javascript://x'),
+      c: { sp: { acs: 'not a url/api/security/saml/callback' } },
+      d: { sp: { acs: 42 } },
+    }))
+    assert.deepEqual(await sniffKibanaUrl(block, fetchFn), { ok: false, error: 'no Kibana SAML realm found' })
+  })
+
+  it('reports no realm on an empty filtered response', async () => {
+    const { fetch: fetchFn } = recordingFetch(() => new Response('{}', { status: 200 }))
+    assert.deepEqual(await sniffKibanaUrl(block, fetchFn), { ok: false, error: 'no Kibana SAML realm found' })
+    const nullBody = recordingFetch(() => new Response('null', { status: 200 }))
+    assert.deepEqual(await sniffKibanaUrl(block, nullBody.fetch), { ok: false, error: 'no Kibana SAML realm found' })
+  })
+
+  it('does not throw on HTTP or network failures', async () => {
+    const forbidden = recordingFetch(() => new Response('{}', { status: 403 }))
+    assert.deepEqual(await sniffKibanaUrl(block, forbidden.fetch), { ok: false, error: 'auth failed (403)' })
+    const down = recordingFetch(() => new Error('ECONNREFUSED'))
+    assert.deepEqual(await sniffKibanaUrl(block, down.fetch), { ok: false, error: 'network error: ECONNREFUSED' })
   })
 })
