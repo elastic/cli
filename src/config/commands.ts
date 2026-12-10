@@ -22,6 +22,7 @@ import { join } from 'node:path'
 import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
+import { inferCounterpartUrl } from './infer-url.ts'
 import { defineCommand, defineGroup, ttyRequiredError } from '../factory.ts'
 import type { JsonValue, OpaqueCommandHandle } from '../factory.ts'
 import {
@@ -262,6 +263,17 @@ async function handleContextAdd (parsed: {
       'No context fields provided. Pass at least one of --es-url / --kb-url / --cloud-url (and auth flags).'
     )
   }
+
+  const urlOf = (flag: string): string | undefined => updates.plains.find(p => p.field.flag === flag)?.value
+  const esUrl = urlOf('es-url')
+  const kbUrl = urlOf('kb-url')
+  const inferredKb = esUrl != null && kbUrl == null ? inferCounterpartUrl(esUrl, 'kibana') : undefined
+  const inferredEs = kbUrl != null && esUrl == null ? inferCounterpartUrl(kbUrl, 'elasticsearch') : undefined
+  const inferred = inferredKb != null
+    ? { flag: 'kb-url', value: inferredKb }
+    : inferredEs != null ? { flag: 'es-url', value: inferredEs } : undefined
+  const field = PLAIN_FIELDS.find(f => f.flag === inferred?.flag)
+  if (inferred != null && field != null) updates.plains.push({ field, value: inferred.value })
 
   const store = inlineSecrets ? null : await getSecretStore()
   const { context: ctx, secretsLog, warnings } = await applyFieldUpdates({}, updates, name, store, inlineSecrets)

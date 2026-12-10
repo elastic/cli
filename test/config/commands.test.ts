@@ -69,6 +69,13 @@ describe('elastic config (integration)', () => {
     }
   })
 
+  it('context add infers the Kibana URL from a Cloud Elasticsearch URL', async () => {
+    const own = join(dir, 'inferred.yml')
+    const res = run(['config', 'context', 'add', 'inferred', '--config-file', own, '--es-url', 'https://p-abc.es.us-east-1.aws.elastic.cloud'])
+    assert.equal(res.exitCode, 0, res.stderr)
+    assert.match(await readFile(own, 'utf-8'), /url: https:\/\/p-abc\.kb\.us-east-1\.aws\.elastic\.cloud/)
+  })
+
   it('context add without any service flags errors with code=no_fields', () => {
     const res = run([
       'config', 'context', 'add', 'barebones',
