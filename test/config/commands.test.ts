@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
+import { parse as parseYaml } from 'yaml'
 
 const CLI = resolve('dist/cli.js')
 
@@ -69,11 +70,17 @@ describe('elastic config (integration)', () => {
     }
   })
 
-  it('context add infers the Kibana URL from a Cloud Elasticsearch URL', async () => {
+  it('context add infers counterpart Cloud URLs without overwriting explicit flags', async () => {
     const own = join(dir, 'inferred.yml')
-    const res = run(['config', 'context', 'add', 'inferred', '--config-file', own, '--es-url', 'https://p-abc.es.us-east-1.aws.elastic.cloud'])
-    assert.equal(res.exitCode, 0, res.stderr)
-    assert.match(await readFile(own, 'utf-8'), /url: https:\/\/p-abc\.kb\.us-east-1\.aws\.elastic\.cloud/)
+    const es = 'https://p-abc.es.us-east-1.aws.elastic.cloud'
+    const kb = 'https://p-abc.kb.us-east-1.aws.elastic.cloud'
+    assert.equal(run(['config', 'context', 'add', 'from-es', '--config-file', own, '--es-url', es]).exitCode, 0)
+    assert.equal(run(['config', 'context', 'add', 'from-kb', '--config-file', own, '--kb-url', kb]).exitCode, 0)
+    assert.equal(run(['config', 'context', 'add', 'both', '--config-file', own, '--es-url', es, '--kb-url', 'https://custom.kb.example.com']).exitCode, 0)
+    const parsed = parseYaml(await readFile(own, 'utf-8')) as { contexts: Record<string, unknown> }
+    assert.deepEqual(parsed.contexts['from-es'], { elasticsearch: { url: es }, kibana: { url: kb } })
+    assert.deepEqual(parsed.contexts['from-kb'], { elasticsearch: { url: es }, kibana: { url: kb } })
+    assert.deepEqual(parsed.contexts['both'], { elasticsearch: { url: es }, kibana: { url: 'https://custom.kb.example.com' } })
   })
 
   it('context add without any service flags errors with code=no_fields', () => {
