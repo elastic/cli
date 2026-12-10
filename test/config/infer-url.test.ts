@@ -32,6 +32,12 @@ describe('inferCounterpartUrl', () => {
       'https://my-proj.es.us-east-1.aws.elastic.cloud'
     )
   })
+  it('swaps on elastic-cloud.com and drops the trailing slash', () => {
+    assert.equal(
+      inferCounterpartUrl('https://my-proj.kb.us-east-1.aws.elastic-cloud.com/', 'elasticsearch'),
+      'https://my-proj.es.us-east-1.aws.elastic-cloud.com'
+    )
+  })
   it('returns undefined for non-cloud, same-service, or invalid URLs', () => {
     assert.equal(inferCounterpartUrl('http://localhost:9200', 'kibana'), undefined)
     assert.equal(inferCounterpartUrl('https://x.es.evil.example.com', 'kibana'), undefined)
