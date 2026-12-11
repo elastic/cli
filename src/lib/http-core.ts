@@ -25,9 +25,10 @@ const REQUEST_TIMEOUT_MS = 10 * 60 * 1000
  * @param base - base URL without a trailing slash
  * @param path - absolute path, already encoded
  * @param qs - querystring values keyed by parameter name
+ * @param repeatArrays - send an array value as repeated keys (`a=1&a=2`) instead of `String()`
  * @throws {Error} when `base` does not use the `http:` or `https:` scheme
  */
-export function buildUrl (base: string, path: string, qs?: Record<string, unknown>): string {
+export function buildUrl (base: string, path: string, qs?: Record<string, unknown>, repeatArrays = false): string {
   const { protocol } = new URL(base)
   if (protocol !== 'http:' && protocol !== 'https:') {
     throw new Error(`Unsupported URL scheme "${protocol}". Use http:// or https://.`)
@@ -36,7 +37,7 @@ export function buildUrl (base: string, path: string, qs?: Record<string, unknow
   // encodeURIComponent, not URLSearchParams: spaces go out as %20, not +
   const pieces = Object.entries(qs ?? {})
     .filter(([, v]) => v !== undefined)
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .flatMap(([k, v]) => (repeatArrays && Array.isArray(v) ? v : [v]).map((item) => `${encodeURIComponent(k)}=${encodeURIComponent(String(item))}`))
   return pieces.length > 0 ? `${url}?${pieces.join('&')}` : url
 }
 

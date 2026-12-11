@@ -41,7 +41,7 @@ export const MULTIPART_ENDPOINTS = new Set([
  *
  * Routing is derived from each arg's `foundIn` (`x-found-in`):
  * - `"path"` -> interpolated into URL path
- * - `"query"` -> sent as querystring; arrays as JSON (see `routeQuery`)
+ * - `"query"` -> sent as querystring; arrays as JSON or repeated keys (see `serializeQueryValue`)
  * - `"body"` (or absent) -> collected into request body
  *
  * @param def - the API definition describing the Kibana endpoint
@@ -59,7 +59,7 @@ export function buildKibanaRequestParams (
   requirePathParams(schemaArgs, input)
   const path = interpolatePath(def.path, input, encodePathParam)
   const querystring = Object.fromEntries(
-    Object.entries(routeQuery(schemaArgs, input)).map(([key, value]) => [key, Array.isArray(value) ? JSON.stringify(value) : String(value)])
+    Object.entries(routeQuery(schemaArgs, input)).map(([key, value]) => [key, serializeQueryValue(value, schemaArgs.find((a) => a.schemaKey === key))])
   )
 
   const params: KibanaRequestParams = { method: def.method, path }
@@ -91,6 +91,33 @@ export function buildKibanaRequestParams (
   }
 
   return params
+}
+
+/**
+ * Kibana reads array query params in two ways. Strict `type: array` params (validated by
+ * `@kbn/config-schema`, e.g. Fleet `agentsIds`, cases `ids`) need the JSON form `q=["a"]`.
+ * Params that also accept a single value (e.g. cases `tags`) need repeated keys `q=a&q=b`,
+ * since Kibana reads a JSON string or `a,b` there as one literal value. Those flags are typed
+ * as strings, so repeated flags arrive comma-joined and a JSON array arrives as text.
+ */
+function serializeQueryValue (value: unknown, arg: SchemaArgDefinition | undefined): string | string[] {
+  if (arg?.acceptsArrayForm === true) {
+    const items = toQueryItems(value)
+    return items.length === 1 ? items[0]! : items
+  }
+  return Array.isArray(value) ? JSON.stringify(value) : String(value)
+}
+
+function toQueryItems (value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String)
+  const text = String(value)
+  if (text.trimStart().startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(text)
+      if (Array.isArray(parsed)) return parsed.map(String)
+    } catch { /* not a JSON array; treat as text */ }
+  }
+  return text.includes(',') ? text.split(',').map((s) => s.trim()).filter((s) => s.length > 0) : [text]
 }
 
 /**

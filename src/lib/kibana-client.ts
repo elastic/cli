@@ -154,7 +154,7 @@ export class KibanaClient {
    * @throws {ConnectionError} when the request never reached the server
    */
   async request (params: KibanaRequestParams, responseType?: KibanaResponseType): Promise<unknown> {
-    let url = buildUrl(this.baseUrl, params.path, params.querystring)
+    let url = buildUrl(this.baseUrl, params.path, params.querystring, true)
     const origin = new URL(this.baseUrl).origin
 
     const method = params.method.toUpperCase()
