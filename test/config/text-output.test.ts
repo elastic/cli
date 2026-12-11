@@ -214,6 +214,12 @@ describe('context add Kibana lookup', () => {
     assert.deepEqual(probed, [])
   })
 
+  it('warns before sending credentials over plaintext HTTP to a remote host', async () => {
+    const { stderr } = await add('http://elastic.example.com:9200')
+    assert.match(stderr, /plaintext HTTP/)
+    assert.equal(probed.length, 1)
+  })
+
   it('does not warn for loopback HTTP', async () => {
     const { stderr } = await add('http://localhost:9200')
     assert.doesNotMatch(stderr, /plaintext HTTP/)

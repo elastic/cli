@@ -23,6 +23,7 @@ import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { inferCounterpartUrl } from './infer-url.ts'
+import { warnIfPlaintext } from '../lib/http-core.ts'
 import { defineCommand, defineGroup, ttyRequiredError } from '../factory.ts'
 import type { JsonValue, OpaqueCommandHandle } from '../factory.ts'
 import {
@@ -275,6 +276,7 @@ async function probeKibanaUrl (url: string, updates: FieldUpdate): Promise<strin
   const password = given('es-password')
   const auth = apiKey != null ? { api_key: apiKey } : username != null && password != null ? { username, password } : undefined
   if (auth == null) return undefined
+  warnIfPlaintext(url)
   const { sniffKibanaUrl } = await import('../status/checks.ts')
   const result = await sniffKibanaUrl({ url, auth })
   return result.ok ? result.value : undefined
