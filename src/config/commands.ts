@@ -273,7 +273,10 @@ async function probeKibanaUrl (url: string, updates: FieldUpdate): Promise<strin
   const apiKey = given('es-api-key')
   const username = given('es-username')
   const password = given('es-password')
-  const auth = apiKey != null ? { api_key: apiKey } : username != null && password != null ? { username, password } : undefined
+  // Ambiguous auth fails context validation later; don't send credentials for a context we'll reject.
+  const auth = apiKey != null
+    ? (username == null && password == null ? { api_key: apiKey } : undefined)
+    : username != null && password != null ? { username, password } : undefined
   if (auth == null) return undefined
   const { sniffKibanaUrl } = await import('../status/checks.ts')
   const result = await sniffKibanaUrl({ url, auth })
