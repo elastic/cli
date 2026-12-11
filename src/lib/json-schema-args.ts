@@ -99,7 +99,7 @@ export function toKebabCase (key: string): string {
 }
 
 /** Minimal shape of a JSON Schema property entry. */
-interface JsonSchemaProp {
+export interface JsonSchemaProp {
   type?: string | string[]
   format?: string
   description?: string
@@ -117,17 +117,32 @@ interface JsonSchemaProp {
   const?: unknown
 }
 
+export interface ResolvedPropType {
+  type: SchemaArgDefinition['type']
+  acceptsArrayForm: boolean
+  plainStringOk?: boolean
+  /** True when a union accepts a number and an enum/literal string, with no free string branch. */
+  numericEnumUnion?: boolean
+  /** String values allowed by enum or string-const branches. */
+  enumStrings?: ReadonlySet<string>
+}
+
 /**
- * Resolves the CLI type from a JSON Schema property.
- * Returns `{ type, acceptsArrayForm }`.
+ * Resolves the CLI type and coercion traits from a JSON Schema property.
  */
-function resolveType (
+export function resolveType (
   prop: JsonSchemaProp,
-  defs: Record<string, JsonSchemaProp> = {}
-): { type: SchemaArgDefinition['type']; acceptsArrayForm: boolean; plainStringOk?: boolean } {
+  defs: Record<string, JsonSchemaProp> = {},
+  seen: ReadonlySet<string> = new Set(),
+): ResolvedPropType {
   // enum values
   if (Array.isArray(prop.enum) && prop.enum.length > 0) {
-    return { type: 'enum', acceptsArrayForm: false }
+    const strings = prop.enum.filter((v): v is string => typeof v === 'string')
+    return {
+      type: 'enum',
+      acceptsArrayForm: false,
+      ...(strings.length > 0 ? { enumStrings: new Set(strings) } : {}),
+    }
   }
 
   // anyOf / oneOf: resolve all non-array branches; prefer string over number-with-const (e.g. Duration | -1 | 0)
@@ -135,20 +150,30 @@ function resolveType (
   if (rawVariants != null && rawVariants.length > 0) {
     // Drop `null` so oneOf(array, null) is a plain array, not a string-with-array-form.
     const variants = rawVariants.filter((v) => {
-      const t = Array.isArray(v.type) ? v.type[0] : v.type
-      return t !== 'null'
+      const types = Array.isArray(v.type) ? v.type : v.type != null ? [v.type] : []
+      return types.length === 0 || types.some((t) => t !== 'null')
     })
-    if (variants.length === 1) return resolveType(variants[0]!, defs)
+    if (variants.length === 1) return resolveType(variants[0]!, defs, seen)
     if (variants.length === 0) return { type: 'string', acceptsArrayForm: false }
     let hasArray = false
     let resolvedType: SchemaArgDefinition['type'] = 'string'
     let hasExplicitString = false
     let hasObject = false
     let nestedPlainString = false
+    let hasNumber = false
+    let hasEnum = false
+    let hasFreeString = false
+    const enumStrings = new Set<string>()
     for (const v of variants) {
-      const resolved = resolveType(v, defs)
+      const resolved = resolveType(v, defs, seen)
       if (resolved.plainStringOk === true) nestedPlainString = true
+      if (resolved.enumStrings != null) {
+        for (const s of resolved.enumStrings) enumStrings.add(s)
+      }
       const t = resolved.type
+      if (t === 'number' || resolved.numericEnumUnion === true) hasNumber = true
+      if (t === 'enum' || resolved.enumStrings != null || resolved.numericEnumUnion === true) hasEnum = true
+      if (t === 'string' && resolved.enumStrings == null) hasFreeString = true
       if (t === 'array') {
         hasArray = true
       } else if (t === 'string') {
@@ -159,39 +184,61 @@ function resolveType (
       }
       if (t === 'object') hasObject = true
     }
+    const numericEnumUnion = hasNumber && hasEnum && !hasFreeString && !nestedPlainString
+    const extra = {
+      ...(numericEnumUnion ? { numericEnumUnion: true } : {}),
+      ...(enumStrings.size > 0 ? { enumStrings } : {}),
+    }
     // Script and similar fields are an object or a plain string. Parse JSON
     // when the flag looks like JSON, and keep a source string otherwise.
     if (hasObject && (hasExplicitString || nestedPlainString)) {
-      return { type: 'object', acceptsArrayForm: hasArray, plainStringOk: true }
+      return { type: 'object', acceptsArrayForm: hasArray, plainStringOk: true, ...extra }
     }
-    return { type: resolvedType, acceptsArrayForm: hasArray }
+    return { type: resolvedType, acceptsArrayForm: hasArray, ...extra }
   }
 
   // Dereference $ref using top-level $defs
   if (prop.$ref != null) {
-    const refName = prop.$ref.replace(/^#\/\$defs\//, '')
+    if (!prop.$ref.startsWith('#/$defs/')) return { type: 'string', acceptsArrayForm: false }
+    const refName = prop.$ref.slice('#/$defs/'.length)
+    if (seen.has(refName)) return { type: 'string', acceptsArrayForm: false }
     const deferred = defs[refName]
-    if (deferred != null) return resolveType(deferred, defs)
-    return { type: 'string', acceptsArrayForm: false } // unknown ref → safe default
+    if (deferred != null) {
+      const next = new Set(seen)
+      next.add(refName)
+      return resolveType(deferred, defs, next)
+    }
+    return { type: 'string', acceptsArrayForm: false } // unknown ref -> safe default
   }
 
-  const rawType = Array.isArray(prop.type) ? prop.type[0] : prop.type
+  // A bare const is a literal (`-1`, `0`, `'auto'`), not a free-form value. Duration is
+  // `string | -1 | 0` with no type on the consts; treating those as objects
+  // makes the union an object flag and drops plain duration strings.
+  if (prop.const !== undefined) {
+    if (typeof prop.const === 'number') return { type: 'number', acceptsArrayForm: false }
+    if (typeof prop.const === 'boolean') return { type: 'boolean', acceptsArrayForm: false }
+    if (typeof prop.const === 'string') return { type: 'string', acceptsArrayForm: false, enumStrings: new Set([prop.const]) }
+    return { type: 'string', acceptsArrayForm: false }
+  }
+
+  if (Array.isArray(prop.type)) {
+    const types = prop.type.filter((t) => t !== 'null')
+    if (types.length > 1) {
+      return resolveType({ anyOf: types.map((t) => ({ type: t })) }, defs, seen)
+    }
+    if (types.length === 1) {
+      return resolveType({ ...prop, type: types[0]! }, defs, seen)
+    }
+    return { type: 'string', acceptsArrayForm: false }
+  }
+
+  const rawType = prop.type
 
   if (rawType === 'array') return { type: 'array', acceptsArrayForm: false }
   if (rawType === 'boolean') return { type: 'boolean', acceptsArrayForm: false }
   if (rawType === 'integer' || rawType === 'number') return { type: 'number', acceptsArrayForm: false }
   if (rawType === 'object') return { type: 'object', acceptsArrayForm: false }
   if (rawType === 'string') return { type: 'string', acceptsArrayForm: false }
-
-  // A bare const is a literal (`-1`, `0`), not a free-form value. Duration is
-  // `string | -1 | 0` with no type on the consts; treating those as objects
-  // makes the union an object flag and drops plain duration strings.
-  if (rawType === undefined && prop.const !== undefined) {
-    const kind = typeof prop.const
-    if (kind === 'number') return { type: 'number', acceptsArrayForm: false }
-    if (kind === 'boolean') return { type: 'boolean', acceptsArrayForm: false }
-    return { type: 'string', acceptsArrayForm: false }
-  }
 
   // No type declared at all (e.g. `document`, `doc`): the spec accepts any JSON
   // value, including a plain string. Parse JSON when the value looks like it,

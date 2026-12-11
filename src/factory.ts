@@ -528,6 +528,15 @@ function mergeFlagsIntoInput (
       cliInput[arg.schemaKey] = parseSortPairs(raw)
       sortParsedKeys.add(arg.schemaKey)
     } else if (
+      arg.type === 'enum' &&
+      arg.acceptsArrayForm === true &&
+      typeof raw === 'string' &&
+      raw.includes(',')
+    ) {
+      // Enum-or-array flags (`anyOf(enum, array(enum))`) accept comma-separated
+      // lists on the CLI; split before AJV so every item validates against the enum.
+      cliInput[arg.schemaKey] = raw.split(',').map((s) => s.trim())
+    } else if (
       arg.type === 'string' &&
       arg.acceptsArrayForm === true &&
       arg.foundIn === 'body' &&
