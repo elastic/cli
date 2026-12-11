@@ -103,6 +103,7 @@ All requirements below are non-negotiable and enforced at review time.
 ### Mutations and Side Effects
 
 - **`--dry-run`**: Every command that mutates state or makes a network call MUST support `--dry-run`. In dry-run mode: validate all inputs, print the resolved request payload, exit 0 without executing.
+- **Local commands that gain network I/O**: When a change makes a previously local-only command contact a service (including best-effort lookups), verify: all input is validated before any request; the request is time-bounded (`AbortSignal.timeout`, covering the body read); plaintext `http://` to non-loopback hosts calls `warnIfPlaintext`; the command still succeeds when the service is unreachable. Such best-effort lookups, which exist only for convenience and are skipped silently on failure, are exempt from the `--dry-run` rule above.
 
 ### Credentials and Configuration
 
