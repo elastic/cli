@@ -184,8 +184,9 @@ describe('config commands text output', () => {
 describe('context add Kibana lookup', () => {
   let dir: string
   let cfg: string
+  // --force so each test reaches the lookup instead of stopping at context_exists.
   const add = (esUrl: string): Promise<{ stdout: string; stderr: string }> => runCapture([
-    'context', 'add', 'probe', '--config-file', cfg, '--es-url', esUrl, '--es-api-key', 'k', '--inline-secrets',
+    'context', 'add', 'probe', '--config-file', cfg, '--es-url', esUrl, '--es-api-key', 'k', '--inline-secrets', '--force',
   ])
 
   before(async () => {
@@ -223,5 +224,6 @@ describe('context add Kibana lookup', () => {
   it('does not warn for loopback HTTP', async () => {
     const { stderr } = await add('http://localhost:9200')
     assert.doesNotMatch(stderr, /plaintext HTTP/)
+    assert.equal(probed.length, 1)
   })
 })
