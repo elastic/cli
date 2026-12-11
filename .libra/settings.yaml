@@ -5,5 +5,3 @@ skills:
     - build-failure
     - stack-since
     - test
-publication:
-  approve_on_clean: true
