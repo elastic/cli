@@ -1,3 +1,9 @@
 version: 1
+skills:
+  exclude:
+    - build
+    - build-failure
+    - stack-since
+    - test
 publication:
   approve_on_clean: true
