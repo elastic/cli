@@ -121,6 +121,18 @@ describe('KibanaClient.request', () => {
     assert.equal(capturedHeaders['Authorization'], expected)
   })
 
+  it('sends a querystring array as repeated keys', async () => {
+    const client = makeClient()
+    let capturedUrl = ''
+    client._testSetFetch(((url: string) => {
+      capturedUrl = url
+      return Promise.resolve(new Response('{}', { status: 200 }))
+    }) as typeof fetch)
+
+    await client.request({ method: 'GET', path: '/api/cases/_find', querystring: { tags: ['a b', 'c'], perPage: '5' } })
+    assert.equal(capturedUrl, 'http://localhost:5601/api/cases/_find?tags=a%20b&tags=c&perPage=5')
+  })
+
   it('adds kbn-xsrf for non-GET/HEAD requests', async () => {
     const client = makeClient()
     let capturedHeaders: Record<string, string> = {}

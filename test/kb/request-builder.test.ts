@@ -309,6 +309,28 @@ describe('buildKibanaRequestParams query arrays', () => {
     assert.deepEqual(result.querystring, { agentsIds: JSON.stringify(['../', '?#', '']) })
   })
 
+  it('keeps a query array as an array when the schema also accepts a single value', () => {
+    const def: KbApiDefinition = {
+      name: 'find-cases',
+      namespace: 'cases',
+      description: 'Search cases',
+      method: 'GET',
+      path: '/api/cases/_find',
+      input: {
+        type: 'object',
+        properties: {
+          tags: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], 'x-found-in': 'query' },
+        },
+      },
+    }
+    assert.deepEqual(build(def, parsed({ tags: ['a', 'b'] })).querystring, { tags: ['a', 'b'] })
+    assert.deepEqual(build(def, parsed({ tags: 'a' })).querystring, { tags: 'a' })
+    // A string (e.g. from --input-file) is one value, commas and brackets included
+    assert.deepEqual(build(def, parsed({ tags: 'ops,prod' })).querystring, { tags: 'ops,prod' })
+    assert.deepEqual(build(def, parsed({ tags: ',' })).querystring, { tags: ',' })
+    assert.deepEqual(build(def, parsed({ tags: '["a","b"]' })).querystring, { tags: '["a","b"]' })
+  })
+
   it('still stringifies scalar query values', () => {
     const def: KbApiDefinition = {
       name: 'find',
