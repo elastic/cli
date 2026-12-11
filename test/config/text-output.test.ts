@@ -206,6 +206,15 @@ describe('context add Kibana lookup', () => {
     assert.deepEqual(probed, [])
   })
 
+  it('does not send credentials when another block is invalid', async () => {
+    const { stderr } = await runCapture([
+      'context', 'add', 'probe', '--config-file', cfg, '--es-url', 'https://elastic.example.com', '--es-api-key', 'k',
+      '--cloud-url', 'ftp://cloud.example.com', '--inline-secrets', '--force',
+    ])
+    assert.match(stderr, /context validation failed/)
+    assert.deepEqual(probed, [])
+  })
+
   it('does not send credentials when auth is ambiguous', async () => {
     const { stderr } = await runCapture([
       'context', 'add', 'probe', '--config-file', cfg, '--es-url', 'https://elastic.example.com',

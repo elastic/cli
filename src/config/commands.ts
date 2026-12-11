@@ -305,14 +305,17 @@ async function handleContextAdd (parsed: {
     )
   }
 
-  // The Kibana lookup sends the Elasticsearch block's credentials, so validate that block first.
-  // Other blocks may still be missing an inferred URL, so they're validated after inference.
-  const { elasticsearch } = (await applyFieldUpdates({}, updates, name, null, true)).context as { elasticsearch?: { url?: string } }
-  if (elasticsearch?.url != null) {
-    const esValidation = ContextSchema.safeParse(resolveForValidation({ elasticsearch }))
-    if (!esValidation.success) {
-      return errorResult('invalid_context', `context validation failed: ${esValidation.errors.map(e => e.message).join('; ')}`)
-    }
+  // Validate before inference, whose Kibana lookup sends credentials. Only the counterpart URL
+  // that inference may still supply is allowed to be missing, so a stand-in fills it here.
+  const given = (await applyFieldUpdates({}, updates, name, null, true)).context as Record<string, { url?: string } | undefined>
+  const { elasticsearch: es, kibana: kb } = given
+  if (es != null && kb != null && (es.url == null) !== (kb.url == null)) {
+    const pending = es.url == null ? 'elasticsearch' : 'kibana'
+    given[pending] = { ...given[pending], url: 'https://inferred.invalid' }
+  }
+  const givenValidation = ContextSchema.safeParse(resolveForValidation(given))
+  if (!givenValidation.success) {
+    return errorResult('invalid_context', `context validation failed: ${givenValidation.errors.map(e => e.message).join('; ')}`)
   }
 
   const inferredWarnings = await inferCounterpartField(updates)
