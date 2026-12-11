@@ -425,6 +425,17 @@ describe('sniffKibanaUrl', () => {
     assert.deepEqual(await sniffKibanaUrl(block, fetchFn), { ok: true, value: 'https://kb.internal:5601' })
   })
 
+  it('keeps a Kibana base path when stripping the callback', async () => {
+    const { fetch: fetchFn } = recordingFetch(() => settings({ 'my-saml': callback('https://kb.internal:5601/kibana') }))
+    assert.deepEqual(await sniffKibanaUrl(block, fetchFn), { ok: true, value: 'https://kb.internal:5601/kibana' })
+  })
+
+  it('passes an abort signal so a stalled cluster cannot hang the lookup', async () => {
+    const { fetch: fetchFn, calls } = recordingFetch(() => settings({}))
+    await sniffKibanaUrl(block, fetchFn)
+    assert.ok(calls[0]?.init.signal instanceof AbortSignal)
+  })
+
   it('ignores acs values that are not a Kibana SAML callback over http(s)', async () => {
     const { fetch: fetchFn } = recordingFetch(() => settings({
       a: { sp: { acs: 'https://idp.example.com/saml/acs' } },

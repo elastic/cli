@@ -268,6 +268,7 @@ export async function sniffVersion (
 }
 
 const SAML_CALLBACK = '/api/security/saml/callback'
+const SNIFF_TIMEOUT_MS = 5000
 
 /**
  * Finds the Kibana URL for an Elasticsearch cluster from its SAML realms. A realm's
@@ -280,7 +281,9 @@ export async function sniffKibanaUrl (
   fetchFn: typeof fetch = globalThis.fetch,
 ): Promise<SniffResult> {
   const query = '?include_defaults=true&filter_path=defaults.xpack.security.authc.realms.saml.*.sp.acs'
-  const result = await pingService(block.url, `/_cluster/settings${query}`, block.auth, fetchFn)
+  // Best-effort lookup: the signal also bounds the body read, so a stalled cluster can't hang callers.
+  const timed = ((input, init) => fetchFn(input, { ...init, signal: AbortSignal.timeout(SNIFF_TIMEOUT_MS) })) as typeof fetch
+  const result = await pingService(block.url, `/_cluster/settings${query}`, block.auth, timed)
   if (!result.ok) return { ok: false, error: result.error }
 
   const realms = (result.body as { defaults?: { xpack?: { security?: { authc?: { realms?: { saml?: Record<string, { sp?: { acs?: unknown } }> } } } } } } | null)
@@ -291,7 +294,9 @@ export async function sniffKibanaUrl (
     if (typeof acs !== 'string' || !acs.endsWith(SAML_CALLBACK)) continue
     let url: URL
     try { url = new URL(acs) } catch { continue }
-    if (url.protocol === 'https:' || url.protocol === 'http:') return { ok: true, value: url.origin }
+    if (url.protocol === 'https:' || url.protocol === 'http:') {
+      return { ok: true, value: url.origin + url.pathname.slice(0, -SAML_CALLBACK.length) }
+    }
   }
   return { ok: false, error: 'no Kibana SAML realm found' }
 }
