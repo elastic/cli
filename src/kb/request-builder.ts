@@ -41,7 +41,8 @@ export const MULTIPART_ENDPOINTS = new Set([
  *
  * Routing is derived from each arg's `foundIn` (`x-found-in`):
  * - `"path"` -> interpolated into URL path
- * - `"query"` -> sent as querystring; arrays as JSON (see `routeQuery`)
+ * - `"query"` -> sent as querystring; a param that takes a scalar or a list is
+ *   sent as repeated keys, a strict array as JSON (see `routeQuery`)
  * - `"body"` (or absent) -> collected into request body
  *
  * @param def - the API definition describing the Kibana endpoint
@@ -58,9 +59,17 @@ export function buildKibanaRequestParams (
 
   requirePathParams(schemaArgs, input)
   const path = interpolatePath(def.path, input, encodePathParam)
-  const querystring = Object.fromEntries(
-    Object.entries(routeQuery(schemaArgs, input)).map(([key, value]) => [key, Array.isArray(value) ? JSON.stringify(value) : String(value)])
-  )
+  const queryArgs = new Map(schemaArgs.filter((a) => a.foundIn === 'query').map((a) => [a.schemaKey, a]))
+  const querystring: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(routeQuery(schemaArgs, input))) {
+    // A param that takes a scalar or a list (`anyOf: [string, string[]]`) is read
+    // by Kibana as repeated keys; a strict `type: array` keeps the JSON form.
+    if (queryArgs.get(key)?.acceptsArrayForm === true && typeof value === 'string') {
+      querystring[key] = repeatableQueryValues(value)
+      continue
+    }
+    querystring[key] = Array.isArray(value) ? JSON.stringify(value) : String(value)
+  }
 
   const params: KibanaRequestParams = { method: def.method, path }
   if (Object.keys(querystring).length > 0) params.querystring = querystring
@@ -91,6 +100,27 @@ export function buildKibanaRequestParams (
   }
 
   return params
+}
+
+/**
+ * The values of a repeatable query param: a JSON array is unpacked, anything
+ * else is split on commas, and one value stays one value. The CLI comma-joins
+ * repeated `--flag` values before this point (see `stringAccumulator`).
+ */
+function repeatableQueryValues (value: string): string[] {
+  if (value.trimStart().startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (Array.isArray(parsed)) {
+        const items = parsed.map((item) => String(item))
+        if (items.length > 0) return items
+      }
+    } catch {
+      // Not JSON: fall through to the comma split.
+    }
+  }
+  const items = value.split(',').map((item) => item.trim()).filter((item) => item.length > 0)
+  return items.length > 0 ? items : [value]
 }
 
 /**

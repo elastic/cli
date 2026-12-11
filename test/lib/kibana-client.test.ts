@@ -33,6 +33,20 @@ function makeCapturingFetch (status = 200, body = '{}'): {
   return { fetch: fn as unknown as typeof fetch, calls }
 }
 
+describe('KibanaClient querystring', () => {
+  it('repeats the key of a list query param instead of joining it', async () => {
+    const { fetch, calls } = makeCapturingFetch()
+    const client = new KibanaClient('https://localhost:5601', { api_key: 'test-key' })
+    client._testSetFetch(fetch)
+    await client.request({
+      method: 'GET',
+      path: '/api/cases/_find',
+      querystring: { tags: ['a', 'b'] },
+    })
+    assert.equal(calls[0]!.url, 'https://localhost:5601/api/cases/_find?tags=a&tags=b')
+  })
+})
+
 describe('getKibanaClient', () => {
   it('throws missing_config when kibana is not configured', () => {
     setResolvedConfig({ context: {} } as ResolvedConfig)

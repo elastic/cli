@@ -154,7 +154,9 @@ export class KibanaClient {
    * @throws {ConnectionError} when the request never reached the server
    */
   async request (params: KibanaRequestParams, responseType?: KibanaResponseType): Promise<unknown> {
-    let url = buildUrl(this.baseUrl, params.path, params.querystring)
+    // Kibana reads a param that takes a list from repeated keys (`tags=a&tags=b`),
+    // not from a comma-joined value (see issue #853).
+    let url = buildUrl(this.baseUrl, params.path, params.querystring, { repeatArrayKeys: true })
     const origin = new URL(this.baseUrl).origin
 
     const method = params.method.toUpperCase()

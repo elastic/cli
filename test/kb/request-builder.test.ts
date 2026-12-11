@@ -309,6 +309,40 @@ describe('buildKibanaRequestParams query arrays', () => {
     assert.deepEqual(result.querystring, { agentsIds: JSON.stringify(['../', '?#', '']) })
   })
 
+  function defWithRepeatableQuery (): KbApiDefinition {
+    return {
+      name: 'find-cases',
+      namespace: 'cases',
+      description: 'Find cases',
+      method: 'GET',
+      path: '/api/cases/_find',
+      input: {
+        type: 'object',
+        properties: {
+          tags: {
+            anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+            'x-found-in': 'query',
+          },
+        },
+      },
+    }
+  }
+
+  it('sends a repeatable query param as one key per value', () => {
+    const result = build(defWithRepeatableQuery(), parsed({ tags: 'a,b' }))
+    assert.deepEqual(result.querystring, { tags: ['a', 'b'] })
+  })
+
+  it('unpacks a JSON array for a repeatable query param', () => {
+    const result = build(defWithRepeatableQuery(), parsed({ tags: '["a","b"]' }))
+    assert.deepEqual(result.querystring, { tags: ['a', 'b'] })
+  })
+
+  it('keeps a single repeatable query value as one value', () => {
+    const result = build(defWithRepeatableQuery(), parsed({ tags: 'a' }))
+    assert.deepEqual(result.querystring, { tags: ['a'] })
+  })
+
   it('still stringifies scalar query values', () => {
     const def: KbApiDefinition = {
       name: 'find',
