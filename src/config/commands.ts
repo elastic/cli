@@ -305,11 +305,14 @@ async function handleContextAdd (parsed: {
     )
   }
 
-  // Validate the user's own fields before inference may send their credentials to the cluster.
-  const given = await applyFieldUpdates({}, updates, name, null, true)
-  const givenValidation = ContextSchema.safeParse(resolveForValidation(given.context))
-  if (!givenValidation.success) {
-    return errorResult('invalid_context', `context validation failed: ${givenValidation.errors.map(e => e.message).join('; ')}`)
+  // The Kibana lookup sends the Elasticsearch block's credentials, so validate that block first.
+  // Other blocks may still be missing an inferred URL, so they're validated after inference.
+  const { elasticsearch } = (await applyFieldUpdates({}, updates, name, null, true)).context as { elasticsearch?: { url?: string } }
+  if (elasticsearch?.url != null) {
+    const esValidation = ContextSchema.safeParse(resolveForValidation({ elasticsearch }))
+    if (!esValidation.success) {
+      return errorResult('invalid_context', `context validation failed: ${esValidation.errors.map(e => e.message).join('; ')}`)
+    }
   }
 
   const inferredWarnings = await inferCounterpartField(updates)

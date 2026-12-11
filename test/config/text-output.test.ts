@@ -215,6 +215,24 @@ describe('context add Kibana lookup', () => {
     assert.deepEqual(probed, [])
   })
 
+  it('infers the Kibana URL before validating Kibana credentials', async () => {
+    const { stdout, stderr } = await runCapture([
+      'context', 'add', 'infer-kb', '--config-file', cfg, '--es-url', 'https://p-abc.es.us-east-1.aws.elastic.cloud',
+      '--es-api-key', 'k', '--kb-api-key', 'k', '--inline-secrets',
+    ])
+    assert.doesNotMatch(stderr, /validation failed/)
+    assert.match(stdout, /Inferred kibana\.url/)
+  })
+
+  it('infers the Elasticsearch URL before validating Elasticsearch credentials', async () => {
+    const { stdout, stderr } = await runCapture([
+      'context', 'add', 'infer-es', '--config-file', cfg, '--kb-url', 'https://p-abc.kb.us-east-1.aws.elastic.cloud',
+      '--kb-api-key', 'k', '--es-api-key', 'k', '--inline-secrets',
+    ])
+    assert.doesNotMatch(stderr, /validation failed/)
+    assert.match(stdout, /Inferred elasticsearch\.url/)
+  })
+
   it('warns before sending credentials over plaintext HTTP to a remote host', async () => {
     const { stderr } = await add('http://elastic.example.com:9200')
     assert.match(stderr, /plaintext HTTP/)
