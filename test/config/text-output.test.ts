@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it, before, after } from 'node:test'
+import { describe, it, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -178,5 +178,44 @@ describe('config commands text output', () => {
     assert.match(out, /removed/)
     const listOut = await runText(['context', 'list', '--config-file', cfg])
     assert.equal(listOut, 'No contexts configured.\n')
+  })
+})
+
+describe('context add Kibana lookup', () => {
+  let dir: string
+  let cfg: string
+  const add = (esUrl: string): Promise<{ stdout: string; stderr: string }> => runCapture([
+    'context', 'add', 'probe', '--config-file', cfg, '--es-url', esUrl, '--es-api-key', 'k', '--inline-secrets',
+  ])
+
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'elastic-cli-probe-'))
+    cfg = join(dir, 'cfg.yml')
+    globalThis.fetch = noNetwork
+  })
+  beforeEach(() => { probed.length = 0 })
+  after(async () => {
+    globalThis.fetch = realFetch
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  it('does not send credentials when the context is invalid', async () => {
+    const { stderr } = await add('ftp://elastic.example.com:9200')
+    assert.match(stderr, /context validation failed/)
+    assert.deepEqual(probed, [])
+  })
+
+  it('does not send credentials when auth is ambiguous', async () => {
+    const { stderr } = await runCapture([
+      'context', 'add', 'probe', '--config-file', cfg, '--es-url', 'https://elastic.example.com',
+      '--es-api-key', 'k', '--es-username', 'u', '--es-password', 'p', '--inline-secrets',
+    ])
+    assert.match(stderr, /context validation failed/)
+    assert.deepEqual(probed, [])
+  })
+
+  it('does not warn for loopback HTTP', async () => {
+    const { stderr } = await add('http://localhost:9200')
+    assert.doesNotMatch(stderr, /plaintext HTTP/)
   })
 })
