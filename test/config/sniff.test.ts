@@ -17,7 +17,8 @@ import { clearConfigCache } from '../../src/config/loader.ts'
 import { captureDuring } from '../helpers/capture.ts'
 
 const realFetch = globalThis.fetch
-afterEach(() => { globalThis.fetch = realFetch; clearConfigCache() })
+// Registered per suite: a top-level hook would run after every test in other files under --test-isolation=none.
+const restoreFetch = (): void => { globalThis.fetch = realFetch; clearConfigCache() }
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status })
 
@@ -86,6 +87,8 @@ describe('version object form', () => {
 })
 
 describe('sniffVersion', () => {
+  afterEach(restoreFetch)
+
   const block = { url: 'http://es:9200/', auth: { api_key: 'k' } }
   it('reads Elasticsearch GET / with redirect: error and strips prerelease', async () => {
     const calls = stubFetch(() => json({ version: { number: '9.2.3-SNAPSHOT' } }))
@@ -117,6 +120,8 @@ describe('sniffVersion', () => {
 })
 
 describe('sniffIfDue', () => {
+  afterEach(restoreFetch)
+
   const base = (extra: string): string =>
     `# my config\ncurrent_context: a\ncontexts:\n  a:\n    elasticsearch:\n      url: http://es:9200 # prod\n      auth:\n        api_key: k\n${extra}`
 

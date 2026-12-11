@@ -42,7 +42,7 @@ export function buildUrl (base: string, path: string, qs?: Record<string, unknow
 
 /** Writes a stderr warning when `url` is plaintext HTTP to a host other than loopback. */
 export function warnIfPlaintext (url: string): void {
-  if (url.startsWith('http://') && !isLoopbackUrl(url)) {
+  if (URL.parse(url)?.protocol === 'http:' && !isLoopbackUrl(url)) {
     process.stderr.write('Warning: using plaintext HTTP. Credentials will be sent unencrypted.\n')
   }
 }

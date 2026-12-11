@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it, before, after } from 'node:test'
+import { describe, it, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -11,6 +11,14 @@ import { tmpdir } from 'node:os'
 import { Command } from 'commander'
 import { registerConfigCommands } from '../../src/config/commands.ts'
 import { captureDuring } from '../helpers/capture.ts'
+
+const probed: string[] = []
+const realFetch = globalThis.fetch
+/** Records Kibana URL probes instead of touching the network. */
+const noNetwork = (async (url: string | URL | Request) => {
+  probed.push(String(url))
+  return new Response('{}', { status: 200 })
+}) as typeof fetch
 
 /**
  * Runs a config sub-command in-process (text mode), capturing stdout and
@@ -44,6 +52,8 @@ describe('config commands text output', () => {
     cfg = join(dir, 'cfg.yml')
   })
   after(async () => rm(dir, { recursive: true, force: true }))
+  before(() => { globalThis.fetch = noNetwork })
+  after(() => { globalThis.fetch = realFetch })
 
   it('context add prints a confirmation sentence', async () => {
     const out = await runText([
@@ -54,6 +64,10 @@ describe('config commands text output', () => {
       '--inline-secrets',
     ])
     assert.match(out, /^Context 'local' added\.\n/)
+  })
+
+  it('context add probes through the stubbed global fetch', () => {
+    assert.deepEqual(probed.map(u => new URL(u).host), ['localhost:9200'])
   })
 
   it('context list marks the current context with an asterisk', async () => {
@@ -164,5 +178,79 @@ describe('config commands text output', () => {
     assert.match(out, /removed/)
     const listOut = await runText(['context', 'list', '--config-file', cfg])
     assert.equal(listOut, 'No contexts configured.\n')
+  })
+})
+
+describe('context add Kibana lookup', () => {
+  let dir: string
+  let cfg: string
+  // --force so each test reaches the lookup instead of stopping at context_exists.
+  const add = (esUrl: string): Promise<{ stdout: string; stderr: string }> => runCapture([
+    'context', 'add', 'probe', '--config-file', cfg, '--es-url', esUrl, '--es-api-key', 'k', '--inline-secrets', '--force',
+  ])
+
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'elastic-cli-probe-'))
+    cfg = join(dir, 'cfg.yml')
+    globalThis.fetch = noNetwork
+  })
+  beforeEach(() => { probed.length = 0 })
+  after(async () => {
+    globalThis.fetch = realFetch
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  it('does not send credentials when the context is invalid', async () => {
+    const { stderr } = await add('ftp://elastic.example.com:9200')
+    assert.match(stderr, /context validation failed/)
+    assert.deepEqual(probed, [])
+  })
+
+  it('does not send credentials when another block is invalid', async () => {
+    const { stderr } = await runCapture([
+      'context', 'add', 'probe', '--config-file', cfg, '--es-url', 'https://elastic.example.com', '--es-api-key', 'k',
+      '--cloud-url', 'ftp://cloud.example.com', '--inline-secrets', '--force',
+    ])
+    assert.match(stderr, /context validation failed/)
+    assert.deepEqual(probed, [])
+  })
+
+  it('does not send credentials when auth is ambiguous', async () => {
+    const { stderr } = await runCapture([
+      'context', 'add', 'probe', '--config-file', cfg, '--es-url', 'https://elastic.example.com',
+      '--es-api-key', 'k', '--es-username', 'u', '--es-password', 'p', '--inline-secrets',
+    ])
+    assert.match(stderr, /context validation failed/)
+    assert.deepEqual(probed, [])
+  })
+
+  it('infers the Kibana URL before validating Kibana credentials', async () => {
+    const { stdout, stderr } = await runCapture([
+      'context', 'add', 'infer-kb', '--config-file', cfg, '--es-url', 'https://p-abc.es.us-east-1.aws.elastic.cloud',
+      '--es-api-key', 'k', '--kb-api-key', 'k', '--inline-secrets',
+    ])
+    assert.doesNotMatch(stderr, /validation failed/)
+    assert.match(stdout, /Inferred kibana\.url/)
+  })
+
+  it('infers the Elasticsearch URL before validating Elasticsearch credentials', async () => {
+    const { stdout, stderr } = await runCapture([
+      'context', 'add', 'infer-es', '--config-file', cfg, '--kb-url', 'https://p-abc.kb.us-east-1.aws.elastic.cloud',
+      '--kb-api-key', 'k', '--es-api-key', 'k', '--inline-secrets',
+    ])
+    assert.doesNotMatch(stderr, /validation failed/)
+    assert.match(stdout, /Inferred elasticsearch\.url/)
+  })
+
+  it('warns before sending credentials over plaintext HTTP to a remote host', async () => {
+    const { stderr } = await add('http://elastic.example.com:9200')
+    assert.match(stderr, /plaintext HTTP/)
+    assert.equal(probed.length, 1)
+  })
+
+  it('does not warn for loopback HTTP', async () => {
+    const { stderr } = await add('http://localhost:9200')
+    assert.doesNotMatch(stderr, /plaintext HTTP/)
+    assert.equal(probed.length, 1)
   })
 })
