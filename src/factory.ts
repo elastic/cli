@@ -194,17 +194,17 @@ function isValueOrListQueryArg (arg: SchemaArgDefinition): boolean {
 
 /**
  * Accumulates value-or-list query flags into a JSON array string. A JSON array of strings adds its
- * items; any other value is added as one raw string, unparsed (`2024`, `a,b` and `{}` stay text).
+ * items; any other value is added as one raw string (`2024`, `a,b` and `{}` stay text).
  */
 function queryListAccumulator (cmd: Command, attrName: string): (value: string, previous: string | undefined) => string {
   return (value: string, previous: string | undefined): string => {
-    let items: string[] = [value]
+    let items = [value]
     try {
       const parsed: unknown = JSON.parse(value)
       if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) items = parsed
     } catch { /* not JSON; keep the raw value */ }
-    const prev = cmd.getOptionValueSource(attrName) === 'cli' && previous != null ? JSON.parse(previous) as string[] : []
-    return JSON.stringify([...prev, ...items])
+    const seen: string[] = previous != null && cmd.getOptionValueSource(attrName) === 'cli' ? JSON.parse(previous) : []
+    return JSON.stringify([...seen, ...items])
   }
 }
 

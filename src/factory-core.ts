@@ -113,9 +113,9 @@ export interface CommandConfig {
    */
   target?: AvailabilityTarget
   /**
-   * Collect string query flags that also accept a list (`anyOf: [string, string[]]`) into a list:
-   * repeated flags and JSON arrays of strings become items, any other value stays one raw string.
-   * Without it, repeated flags are comma-joined. Set by Kibana, which needs repeated query keys.
+   * Collect string query flags that also accept a list (`anyOf: [string, string[]]`): repeated flags
+   * and JSON arrays of strings become items, any other value stays one raw string.
+   * Without it, repeated flags are comma-joined.
    */
   repeatableQueryLists?: boolean
 }

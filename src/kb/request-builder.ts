@@ -94,10 +94,9 @@ export function buildKibanaRequestParams (
 }
 
 /**
- * Kibana reads array query params in two ways. Strict `type: array` params (validated by
- * `@kbn/config-schema`, e.g. Fleet `agentsIds`, cases `ids`) need the JSON form `q=["a"]`.
- * Params that also accept a single value (e.g. cases `tags`) need repeated keys `q=a&q=b`,
- * since Kibana reads a JSON string there as one literal value. Strings are sent as is.
+ * Strict `type: array` query params (Fleet `agentsIds`, cases `ids`) need the JSON form `q=["a"]`.
+ * Params that also accept a single value (cases `tags`) need repeated keys `q=a&q=b`: Kibana reads
+ * a JSON string there as one literal value. Strings are sent as is.
  */
 function serializeQueryValue (value: unknown, arg: SchemaArgDefinition | undefined): string | string[] {
   if (!Array.isArray(value)) return String(value)
