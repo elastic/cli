@@ -97,27 +97,11 @@ export function buildKibanaRequestParams (
  * Kibana reads array query params in two ways. Strict `type: array` params (validated by
  * `@kbn/config-schema`, e.g. Fleet `agentsIds`, cases `ids`) need the JSON form `q=["a"]`.
  * Params that also accept a single value (e.g. cases `tags`) need repeated keys `q=a&q=b`,
- * since Kibana reads a JSON string or `a,b` there as one literal value. Those flags are typed
- * as strings, so repeated flags arrive comma-joined and a JSON array arrives as text.
+ * since Kibana reads a JSON string there as one literal value. Strings are sent as is.
  */
 function serializeQueryValue (value: unknown, arg: SchemaArgDefinition | undefined): string | string[] {
-  if (arg?.acceptsArrayForm === true) {
-    const items = toQueryItems(value)
-    return items.length === 1 ? items[0]! : items
-  }
-  return Array.isArray(value) ? JSON.stringify(value) : String(value)
-}
-
-function toQueryItems (value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String)
-  const text = String(value)
-  if (text.trimStart().startsWith('[')) {
-    try {
-      const parsed: unknown = JSON.parse(text)
-      if (Array.isArray(parsed)) return parsed.map(String)
-    } catch { /* not a JSON array; treat as text */ }
-  }
-  return text.includes(',') ? text.split(',').map((s) => s.trim()).filter((s) => s.length > 0) : [text]
+  if (!Array.isArray(value)) return String(value)
+  return arg?.acceptsArrayForm === true ? value.map(String) : JSON.stringify(value)
 }
 
 /**

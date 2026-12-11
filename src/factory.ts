@@ -187,6 +187,27 @@ function coerceToArray (raw: string): unknown[] {
   }
 }
 
+/** String query params that also accept a list, e.g. Kibana cases `tags`: `anyOf: [string, string[]]`. */
+function isValueOrListQueryArg (arg: SchemaArgDefinition): boolean {
+  return arg.type === 'string' && arg.acceptsArrayForm === true && arg.foundIn === 'query'
+}
+
+/**
+ * Accumulates value-or-list query flags into a JSON array string. A JSON array of strings adds its
+ * items; any other value is added as one raw string, unparsed (`2024`, `a,b` and `{}` stay text).
+ */
+function queryListAccumulator (cmd: Command, attrName: string): (value: string, previous: string | undefined) => string {
+  return (value: string, previous: string | undefined): string => {
+    let items: string[] = [value]
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) items = parsed
+    } catch { /* not JSON; keep the raw value */ }
+    const prev = cmd.getOptionValueSource(attrName) === 'cli' && previous != null ? JSON.parse(previous) as string[] : []
+    return JSON.stringify([...prev, ...items])
+  }
+}
+
 /**
  * Accumulates repeated array-typed flags into a JSON array string.
  * First occurrence wraps a scalar (`abc` → `["abc"]`); later ones append.
@@ -461,6 +482,7 @@ interface MergedInput {
 function mergeFlagsIntoInput (
   cmd: Command, jsonInput: unknown, schemaArgs: SchemaArgDefinition[], allRaw: OptionValues,
   positionalArg?: CommandConfig['positionalArg'],
+  repeatableQueryLists = false,
 ): MergedInput {
   let inputValue = jsonInput
   const rawBodyValues: Record<string, RawJsonValue> = {}
@@ -476,6 +498,9 @@ function mergeFlagsIntoInput (
     // boolean coercion: --flag (no value) -> true, --flag false -> false
     if (arg.type === 'boolean') {
       cliInput[arg.schemaKey] = raw !== 'false'
+    } else if (repeatableQueryLists && isValueOrListQueryArg(arg)) {
+      const items = JSON.parse(raw as string) as string[]
+      cliInput[arg.schemaKey] = items.length === 1 ? items[0] : items
     } else if (arg.type === 'array') {
       try {
         const parsed = JSON.parse(raw as string)
@@ -850,6 +875,9 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       } else if (arg.type === 'enum') {
         const attrName = camelCase(arg.cliFlag)
         cmd.option(`--${arg.cliFlag} <value>`, desc, singleValueGuard<string>(cmd, attrName, `--${arg.cliFlag}`))
+      } else if (config.repeatableQueryLists === true && isValueOrListQueryArg(arg)) {
+        const attrName = camelCase(arg.cliFlag)
+        cmd.option(`--${arg.cliFlag} <string>`, desc, queryListAccumulator(cmd, attrName))
       } else {
         // string: accumulate repeated values with comma separation
         const attrName = camelCase(arg.cliFlag)
@@ -894,7 +922,7 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     const jsonFormat = allRaw.json
     const options = collectOptions(optDefs, allRaw)
     const merged = isJsonSchemaInput(config.input)
-      ? mergeFlagsIntoInput(cmd, readInput(cmd, config), schemaArgs, allRaw, config.positionalArg)
+      ? mergeFlagsIntoInput(cmd, readInput(cmd, config), schemaArgs, allRaw, config.positionalArg, config.repeatableQueryLists === true)
       : undefined
 
     const positionalValue = config.positionalArg != null
