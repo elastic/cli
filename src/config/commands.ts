@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
+import stringWidth from 'string-width'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { inferCounterpartUrl } from './infer-url.ts'
 import { warnIfPlaintext } from '../lib/http-core.ts'
@@ -99,13 +100,14 @@ function setPath (obj: Record<string, unknown>, path: string[], value: unknown):
 }
 
 interface FieldUpdate {
+  description?: string
   secrets: Array<{ field: SecretField; value: string }>
   plains: Array<{ field: PlainField; value: string }>
 }
 
 /**
- * Reads all secret/plain flags from `options` (skipping undefined ones) and
- * returns them partitioned. Values passed as `""` are treated as unset.
+ * Collects context updates from flags. Empty service fields are ignored,
+ * but an explicitly empty description clears the stored value.
  */
 function collectFieldUpdates (options: Record<string, string | number | boolean>): FieldUpdate {
   const secrets: FieldUpdate['secrets'] = []
@@ -127,7 +129,8 @@ function collectFieldUpdates (options: Record<string, string | number | boolean>
       plains.push({ field, value: raw })
     }
   }
-  return { secrets, plains }
+  const description = options.description
+  return { secrets, plains, ...(typeof description === 'string' && { description }) }
 }
 
 /**
@@ -148,9 +151,15 @@ async function applyFieldUpdates (
   store: SecretStore | null,
   inlineSecrets: boolean
 ): Promise<ApplyFieldUpdatesResult> {
-  let ctx = baseContext as Record<string, unknown>
+  let ctx = baseContext
   const secretsLog: ApplyFieldUpdatesResult['secretsLog'] = []
   const warnings: string[] = []
+
+  if (updates.description !== undefined) {
+    ctx = { ...ctx }
+    if (updates.description === '') delete ctx.description
+    else ctx.description = updates.description
+  }
 
   for (const { field, value } of updates.plains) {
     ctx = setPath(ctx, field.path, value)
@@ -179,7 +188,7 @@ async function applyFieldUpdates (
     }
   }
 
-  return { context: ctx as RawContext, secretsLog, warnings }
+  return { context: ctx, secretsLog, warnings }
 }
 
 function getPath (obj: Record<string, unknown>, path: string[]): unknown {
@@ -234,11 +243,14 @@ interface CommandSummary {
 async function handleContextList (options: Record<string, string | number | boolean>): Promise<JsonValue> {
   const path = await configPathFromOptions(options)
   const config = await readRawConfig(path)
-  const names = Object.keys(config.contexts)
   return {
     configFile: path,
     current: config.current_context,
-    contexts: names.map(name => ({ name, current: name === config.current_context })),
+    contexts: Object.entries(config.contexts).map(([name, context]) => ({
+      name,
+      current: name === config.current_context,
+      ...(typeof context?.description === 'string' && { description: context.description }),
+    })),
   }
 }
 
@@ -307,7 +319,7 @@ async function handleContextAdd (parsed: {
 
   // Validate before inference, whose Kibana lookup sends credentials. Only the counterpart URL
   // that inference may still supply is allowed to be missing, so a stand-in fills it here.
-  const given = (await applyFieldUpdates({}, updates, name, null, true)).context as Record<string, { url?: string } | undefined>
+  const given = (await applyFieldUpdates({}, updates, name, null, true)).context as Partial<Record<'elasticsearch' | 'kibana', { url?: string }>>
   const { elasticsearch: es, kibana: kb } = given
   if (es != null && kb != null && (es.url == null) !== (kb.url == null)) {
     const pending = es.url == null ? 'elasticsearch' : 'kibana'
@@ -402,10 +414,10 @@ async function handleContextEdit (parsed: {
   }
 
   const updates = collectFieldUpdates(options)
-  const hasFlagEdits = updates.plains.length > 0 || updates.secrets.length > 0
+  const hasFlagEdits = updates.description !== undefined || updates.plains.length > 0 || updates.secrets.length > 0
 
   if (!hasFlagEdits && process.stdin.isTTY !== true) {
-    return ttyRequiredError([...PLAIN_FIELDS, ...SECRET_FIELDS].map((f) => f.flag))
+    return ttyRequiredError(fieldOptions().map((option) => option.long))
   }
 
   if (hasFlagEdits) {
@@ -566,8 +578,15 @@ const CONFIG_FILE_OPT = {
   description: 'path to the config file to edit (defaults to the discovered ~/.elasticrc* file)',
 }
 
+const DESCRIPTION_OPT = {
+  long: 'description',
+  type: 'string' as const,
+  description: 'what the context is used for (pass an empty string to clear)',
+}
+
 function fieldOptions (): Array<{ long: string; type: 'string'; description: string }> {
   return [
+    DESCRIPTION_OPT,
     ...PLAIN_FIELDS.map(f => ({ long: f.flag, type: 'string' as const, description: f.description })),
     ...SECRET_FIELDS.map(f => ({ long: f.flag, type: 'string' as const, description: `${f.description} (secret -- stored in the OS keychain when available)` })),
   ]
@@ -626,9 +645,16 @@ function buildContextGroup (): OpaqueCommandHandle {
     options: [CONFIG_FILE_OPT],
     handler: async (parsed) => handleContextList(parsed.options),
     formatOutput: (result) => {
-      const r = result as { contexts: Array<{ name: string; current: boolean }> }
+      const r = result as { contexts: Array<{ name: string; current: boolean; description?: string }> }
       if (r.contexts.length === 0) return 'No contexts configured.\n'
-      return r.contexts.map((c) => (c.current ? `* ${c.name}` : `  ${c.name}`)).join('\n') + '\n'
+      const maxNameWidth = r.contexts.reduce((width, { name }) => Math.max(width, stringWidth(name)), 0)
+      return r.contexts.map(({ name, current, description }) => {
+        const label = `${current ? '* ' : '  '}${name}`
+        const detail = description?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim()
+        if (!detail) return label
+        const gap = ' '.repeat(maxNameWidth - stringWidth(name) + 2)
+        return `${label}${gap}${detail}`
+      }).join('\n') + '\n'
     },
   })
 

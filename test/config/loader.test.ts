@@ -213,6 +213,22 @@ describe('loadConfig -- default current_context', () => {
       },
     } satisfies ResolvedConfig)
   })
+
+  it('treats a context description as literal text when loading services', async (t) => {
+    const configPath = await tmpConfig(t, [
+      'current_context: local',
+      'contexts:',
+      '  local:',
+      '    description: "Fixture for $(example:placeholder) syntax"',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '',
+    ].join('\n'))
+    assert.deepEqual(await loadConfig({ configPath }), {
+      ok: true,
+      contextName: 'local',
+      value: { context: { elasticsearch: { url: 'http://localhost:9200' } } },
+    })
+  })
 })
 
 // ---------------------------------------------------------------------------
