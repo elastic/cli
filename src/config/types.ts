@@ -11,7 +11,7 @@ export type { BuiltInProfile } from './profiles.ts'
  *
  * - Auth: union of authentication methods (api_key | basic)
  * - ServiceBlock: a service endpoint with auth (url + auth)
- * - Context: a collection of optional service blocks (elasticsearch, kibana, cloud)
+ * - Context: a collection of service blocks and optional metadata
  * - ConfigFile: the root config file structure (current_context + contexts map)
  * - ResolvedContext: the active context with only its configured service blocks
  * - ResolvedConfig: typed config passed to command handlers, wrapping ResolvedContext
@@ -62,8 +62,10 @@ export interface CommandPolicy {
   blocked?: string[]
 }
 
-/** A context value: optional service blocks with at least one present. */
+/** A named configuration with at least one service block. */
 export interface Context {
+  /** Literal text describing what the context is used for. */
+  description?: string
   elasticsearch?: VersionedServiceBlock
   kibana?: VersionedServiceBlock
   cloud?: ServiceBlock

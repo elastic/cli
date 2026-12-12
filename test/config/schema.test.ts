@@ -12,6 +12,21 @@ const kibanaBlock = { url: 'https://kibana.example.com:5601', auth: { username: 
 const cloudBlock = { url: 'https://cloud.elastic.co/api', auth: { api_key: 'key2' } }
 
 describe('ContextSchema', () => {
+  it('preserves string descriptions', () => {
+    for (const description of ['Staging metrics', '']) {
+      const input = { elasticsearch: esBlock, description }
+      assert.deepEqual(ContextSchema.safeParse(input), { success: true, data: input })
+    }
+  })
+
+  it('rejects non-string descriptions', () => {
+    for (const description of [null, 42, true, [], {}]) {
+      const result = ContextSchema.safeParse({ elasticsearch: esBlock, description })
+      assert.equal(result.success, false)
+      assert.deepEqual(result.errors, [{ path: '.description', message: 'must be string' }])
+    }
+  })
+
   it('drops version from the cloud block (only elasticsearch and kibana take a version hint)', () => {
     const result = ContextSchema.safeParse({ cloud: { ...cloudBlock, version: '9.2' }, elasticsearch: { ...esBlock, version: '9.2' } })
     assert.equal(result.success, true)

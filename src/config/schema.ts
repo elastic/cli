@@ -200,6 +200,7 @@ const commandPolicySchema: Record<string, unknown> = {
 const contextSchema: Record<string, unknown> = {
   type: 'object',
   properties: {
+    description: { type: 'string' },
     elasticsearch: versionedServiceBlockSchema,
     kibana: versionedServiceBlockSchema,
     cloud: serviceBlockSchema,
@@ -278,6 +279,7 @@ function stripContext (raw: unknown): Context | undefined {
   if (raw == null || typeof raw !== 'object') return undefined
   const r = raw as Record<string, unknown>
   const out: Context = {}
+  if (typeof r['description'] === 'string') out.description = r['description']
   if (r['elasticsearch'] != null) {
     const v = stripVersionedServiceBlock(r['elasticsearch'])
     if (v != null) out.elasticsearch = v
@@ -329,8 +331,8 @@ export const CommandPolicySchema = {
 }
 
 /**
- * A context value: optional service blocks with at least one present, plus
- * an optional per-context command policy that overrides the root-level policy.
+ * A context with at least one service block, an optional description, and an
+ * optional per-context command policy that overrides the root-level policy.
  */
 export const ContextSchema = {
   jsonSchema: contextSchema,

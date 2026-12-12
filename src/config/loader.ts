@@ -432,11 +432,13 @@ export async function loadConfig (options: LoadConfigOptions = {}): Promise<Load
   }
 
   // Step 4: resolve expressions only in active context and commands (in parallel)
+  // Keep the description literal so prose mentioning resolver syntax cannot trigger it.
+  const { description, ...contextFields } = contexts[resolvedContextName]!
   let resolvedRawContext: unknown
   let resolvedRawCommands: unknown
   try {
     [resolvedRawContext, resolvedRawCommands] = await Promise.all([
-      resolveExpressions(contexts[resolvedContextName], `contexts.${resolvedContextName}`),
+      resolveExpressions(contextFields, `contexts.${resolvedContextName}`),
       rawCommands != null ? resolveExpressions(rawCommands, 'commands') : undefined,
     ])
   } catch (err) {
@@ -448,7 +450,7 @@ export async function loadConfig (options: LoadConfigOptions = {}): Promise<Load
   }
 
   // Step 5: validate active context and commands with full schemas.
-  const contextParsed = ContextSchema.safeParse(resolvedRawContext)
+  const contextParsed = ContextSchema.safeParse({ ...resolvedRawContext as typeof contextFields, description })
   if (!contextParsed.success) {
     return { ok: false, error: { message: formatAjvErrors(contextParsed.errors) } }
   }

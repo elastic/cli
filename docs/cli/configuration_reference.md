@@ -24,10 +24,11 @@ The `.elasticrc` configuration file defines connection contexts, credentials, co
 
 ### `contexts.<name>` [contexts]
 
-Each entry in `contexts` is a named context: a collection of optional service blocks plus an optional command policy. At least one of `elasticsearch`, `kibana`, or `cloud` is required.
+Each entry in `contexts` is a named context with service blocks, an optional description, and an optional command policy. At least one of `elasticsearch`, `kibana`, or `cloud` is required.
 
 | Name | Type | Required | Default value | Description |
 | - | - | - | - | - |
+| `description` | string | no | - | Literal text describing what the context is used for. Shown by `elastic config context list`. |
 | `elasticsearch` | object | no^1^ | - | {{es}} service block. See [Service block](#service-block). |
 | `kibana` | object | no^1^ | - | {{kib}} service block. See [Service block](#service-block). |
 | `cloud` | object | no^1^ | - | {{ecloud}} service block. See [Service block](#service-block). |

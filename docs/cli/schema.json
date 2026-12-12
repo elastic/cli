@@ -125950,6 +125950,13 @@
                 },
                 {
                   "role": "flag",
+                  "name": "description",
+                  "type": "string",
+                  "required": false,
+                  "summary": "what the context is used for (pass an empty string to clear)"
+                },
+                {
+                  "role": "flag",
                   "name": "es-url",
                   "type": "string",
                   "required": false,
@@ -126044,6 +126051,13 @@
                   "type": "boolean",
                   "required": false,
                   "summary": "store secrets inline in the config file (instead of the OS keychain)"
+                },
+                {
+                  "role": "flag",
+                  "name": "description",
+                  "type": "string",
+                  "required": false,
+                  "summary": "what the context is used for (pass an empty string to clear)"
                 },
                 {
                   "role": "flag",

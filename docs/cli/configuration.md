@@ -42,6 +42,7 @@ current_context: local <1>
 
 contexts:
   local:
+    description: Local development cluster
     elasticsearch:
       url: http://localhost:9200
       auth:
@@ -76,6 +77,7 @@ The `elastic config` command group creates and maintains contexts and stores sec
 ```bash
 # Add a new context (API key goes to the keychain)
 elastic config context add local \
+  --description 'Local development cluster' \
   --es-url http://localhost:9200 \
   --es-api-key your-api-key
 
@@ -88,12 +90,17 @@ elastic config current-context set staging
 # Patch an existing context
 elastic config context edit local --es-url http://localhost:9201
 
+# Change what the context is used for
+elastic config context edit local --description 'Local integration tests'
+
 # Open the context as YAML in $EDITOR
 elastic config context edit local
 
 # Remove a context (keychain entries are cleaned up)
 elastic config context remove old-lab
 ```
+
+`elastic config context list` shows each context's description when available. Use `--json` for structured output. To clear a description, pass `--description ''` to `context edit`.
 
 When you pass only `--es-url` or only `--kb-url`, `context add` tries to infer the other URL and prints a warning naming it. Pass both flags to skip inference.
 
