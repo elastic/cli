@@ -119,6 +119,30 @@ describe('config commands text output', () => {
     assert.equal(await runText(['current-context', 'get', '--config-file', own]), 'metrics\n')
   })
 
+  it('context list aligns names with enclosing and nonspacing marks', async () => {
+    const own = join(dir, 'combining-marks.yml')
+    await writeFile(own, [
+      'current_context: bb',
+      'contexts:',
+      '  a\u20dd:',
+      '    description: Enclosing mark',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '  c\u1ab0\u1ab1:',
+      '    description: Nonspacing marks',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '  bb:',
+      '    description: Two ASCII letters',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '',
+    ].join('\n'))
+    assert.equal(await runText(['context', 'list', '--config-file', own]), [
+      '  a\u20dd   Enclosing mark',
+      '  c\u1ab0\u1ab1   Nonspacing marks',
+      '* bb  Two ASCII letters',
+      '',
+    ].join('\n'))
+  })
+
   it('current-context set prints a switch confirmation', async () => {
     const out = await runText(['current-context', 'set', 'staging', '--config-file', cfg])
     assert.match(out, /^Switched to context 'staging'\.\n/)
