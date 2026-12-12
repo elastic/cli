@@ -21,7 +21,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
-import stringWidth from 'string-width'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { inferCounterpartUrl } from './infer-url.ts'
 import { warnIfPlaintext } from '../lib/http-core.ts'
@@ -647,13 +646,11 @@ function buildContextGroup (): OpaqueCommandHandle {
     formatOutput: (result) => {
       const r = result as { contexts: Array<{ name: string; current: boolean; description?: string }> }
       if (r.contexts.length === 0) return 'No contexts configured.\n'
-      const maxNameWidth = r.contexts.reduce((width, { name }) => Math.max(width, stringWidth(name)), 0)
+      const width = r.contexts.reduce((max, { name }) => Math.max(max, name.length), 0) + 2
       return r.contexts.map(({ name, current, description }) => {
-        const label = `${current ? '* ' : '  '}${name}`
+        const marker = current ? '* ' : '  '
         const detail = description?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim()
-        if (!detail) return label
-        const gap = ' '.repeat(maxNameWidth - stringWidth(name) + 2)
-        return `${label}${gap}${detail}`
+        return detail ? `${marker}${name.padEnd(width)}${detail}` : `${marker}${name}`
       }).join('\n') + '\n'
     },
   })

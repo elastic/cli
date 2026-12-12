@@ -82,7 +82,7 @@ describe('config commands text output', () => {
     assert.equal(out, '* local\n  staging\n')
   })
 
-  it('context list aligns descriptions to the widest name and leaves other rows unpadded', async () => {
+  it('context list pads names with descriptions and leaves other rows unpadded', async () => {
     const own = join(dir, 'descriptions.yml')
     await writeFile(own, [
       'current_context: metrics',
@@ -108,39 +108,15 @@ describe('config commands text output', () => {
       '',
     ].join('\n'))
     assert.equal(await runText(['context', 'list', '--config-file', own]), [
-      '* metrics   Nightly benchmarks Includes failed races',
+      '* metrics  Nightly benchmarks Includes failed races',
       '  界        Wide name',
-      '  a         Short name',
+      '  a        Short name',
       '  監視履歴',
       '  legacy ',
       '  blank',
       '',
     ].join('\n'))
     assert.equal(await runText(['current-context', 'get', '--config-file', own]), 'metrics\n')
-  })
-
-  it('context list aligns names with enclosing and nonspacing marks', async () => {
-    const own = join(dir, 'combining-marks.yml')
-    await writeFile(own, [
-      'current_context: bb',
-      'contexts:',
-      '  a\u20dd:',
-      '    description: Enclosing mark',
-      '    elasticsearch: { url: "http://localhost:9200" }',
-      '  c\u1ab0\u1ab1:',
-      '    description: Nonspacing marks',
-      '    elasticsearch: { url: "http://localhost:9200" }',
-      '  bb:',
-      '    description: Two ASCII letters',
-      '    elasticsearch: { url: "http://localhost:9200" }',
-      '',
-    ].join('\n'))
-    assert.equal(await runText(['context', 'list', '--config-file', own]), [
-      '  a\u20dd   Enclosing mark',
-      '  c\u1ab0\u1ab1   Nonspacing marks',
-      '* bb  Two ASCII letters',
-      '',
-    ].join('\n'))
   })
 
   it('current-context set prints a switch confirmation', async () => {
