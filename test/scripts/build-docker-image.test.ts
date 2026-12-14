@@ -57,7 +57,7 @@ function run (args: string[], env: NodeJS.ProcessEnv) {
 describe('distribution/docker/Dockerfile', () => {
   it('pins chainguard-base and the release labels', async () => {
     const text = await readFile(dockerfile, 'utf8')
-    assert.match(text, /FROM docker\.elastic\.co\/wolfi\/chainguard-base:latest@sha256:c011f6b67cf51e390efd6fb07c6f4f310929daa299ab8ef169bab8027787497d/)
+    assert.match(text, /FROM docker\.elastic\.co\/wolfi\/chainguard-base:latest@sha256:b11f2799636c6d3ffbbd99e19ff9d2515821a07fbb9fe1eb60aaaba9f9c8c69b/)
     assert.match(text, /ENV ELASTIC_CONTAINER=true/)
     assert.match(text, /USER 65532/)
     assert.match(text, /HEALTHCHECK NONE/)
