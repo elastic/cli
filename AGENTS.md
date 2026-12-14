@@ -56,7 +56,7 @@ Commands are defined via shared config structures (see `factory.ts`). Custom log
 
 ## Fix at the source
 
-Before changing command names, flags, descriptions, or input/response shapes that come from `@elastic/schemas` (`elastic/schemas-js` repo), decide where the defect you're fixing lives. The chain is API spec -> code generator (private `elastic/elastic-client-generator-js` repo) -> `@elastic/schemas` package -> this CLI.
+Before changing command names, flags, descriptions, or input/response shapes that come from `@elastic/schemas` (`elastic/schemas-js` repo), decide where the defect you're fixing lives. The chain is API spec -> code generator (private `elastic/elastic-client-generator-js` repo) -> `@elastic/schemas` package -> this CLI. The repo map, the regen command, and which CI failure belongs in which repo are in `.github/skills/schemas-chain/SKILL.md`.
 
 - Wrong, ugly, or inconsistent data in a schema or spec (names, `operationId`s, descriptions, types, missing `x-` annotations): **stop. Do not patch it here.** Tell the human which upstream repo owns it and draft an issue there.
 - CLI-only UX policy (output format, aliases, grouping, safety prompts) is in scope here.
