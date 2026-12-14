@@ -95,6 +95,11 @@ elastic config context edit local
 elastic config context remove old-lab
 ```
 
+When you pass only `--es-url` or only `--kb-url`, `context add` tries to infer the other URL and prints a warning naming it. Pass both flags to skip inference.
+
+- If the hostname has an `es` or `kb` label, as {{serverless-short}} and {{ech}} alias URLs do, the CLI swaps the label. For example, `https://my-project.es.us-east-1.aws.elastic.cloud` becomes `https://my-project.kb.us-east-1.aws.elastic.cloud`.
+- Otherwise, if you passed `--es-url` with {{es}} credentials, the CLI reads the {{kib}} URL from the cluster's SAML realm settings, which {{ech}} configures. This requires the `monitor` cluster privilege. If the lookup fails, the context is added without a {{kib}} URL and without a warning.
+
 If no operating system credential store is available or you pass `--inline-secrets`, the CLI writes secrets directly to the configuration file and restricts access to the current user (file mode `0600` on Linux and macOS). It warns you if a configuration file containing inline secrets has broader permissions.
 
 ## Verify your configuration
