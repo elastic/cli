@@ -5,7 +5,8 @@
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { isSafeSchemaFilename, quoteSpecifier } from '../../scripts/generate-schema-loaders.mjs'
+import { readFile } from 'node:fs/promises'
+import { generateSchemaLoaders, isSafeSchemaFilename, quoteSpecifier } from '../../scripts/generate-schema-loaders.mjs'
 
 describe('isSafeSchemaFilename', () => {
   it('accepts dotted schema filenames', () => {
@@ -37,5 +38,15 @@ describe('quoteSpecifier', () => {
     assert.equal(quoted.includes('>'), false)
     assert.equal(quoted.includes('\\u003C'), true)
     assert.equal(quoted.includes('\\u003E'), true)
+  })
+})
+
+describe('generateSchemaLoaders', () => {
+  // Bun compile only embeds modules with a literal import in this file.
+  it('embeds auto-ops api modules and json definitions', async () => {
+    const { out } = await generateSchemaLoaders()
+    const src = await readFile(out, 'utf8')
+    assert.match(src, /"@elastic\/schemas\/auto-ops\/tools\/apis\/[\w.-]+\.js"/)
+    assert.match(src, /"@elastic\/schemas\/auto-ops\/json\/[\w.-]+\.json"/)
   })
 })

@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline'
 import assert from 'node:assert/strict'
 import { getResolvedConfig } from './config/store.ts'
 import { extractSchemaArgs, validateSchemaArgs } from './lib/json-schema-args.ts'
+import { isPlainObject } from './lib/type-guards.ts'
 import type { SchemaArgDefinition } from './lib/json-schema-args.ts'
 import { pickFields, parseFieldList, applyTemplate, TemplateAgainstPrimitiveError } from './lib/output-transform.ts'
 import { validateName, hasGlobalJsonFlag, configureErrorOutput, commandPath, isCommandAllowed, stripTransportMeta } from './factory-core.ts'
@@ -183,6 +184,27 @@ function coerceToArray (raw: string): unknown[] {
     return Array.isArray(parsed) ? parsed : [parsed]
   } catch {
     return [raw]
+  }
+}
+
+/** String query params that also accept a list, e.g. Kibana cases `tags`: `anyOf: [string, string[]]`. */
+function isValueOrListQueryArg (arg: SchemaArgDefinition): boolean {
+  return arg.type === 'string' && arg.acceptsArrayForm === true && arg.foundIn === 'query'
+}
+
+/**
+ * Accumulates value-or-list query flags into a JSON array string. A JSON array of strings adds its
+ * items; any other value is added as one raw string (`2024`, `a,b` and `{}` stay text).
+ */
+function queryListAccumulator (cmd: Command, attrName: string): (value: string, previous: string | undefined) => string {
+  return (value: string, previous: string | undefined): string => {
+    let items = [value]
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) items = parsed
+    } catch { /* not JSON; keep the raw value */ }
+    const seen: string[] = previous != null && cmd.getOptionValueSource(attrName) === 'cli' ? JSON.parse(previous) : []
+    return JSON.stringify([...seen, ...items])
   }
 }
 
@@ -452,10 +474,16 @@ interface MergedInput {
   input: unknown
   rawBodyValues: Record<string, RawJsonValue>
   sortParsedKeys: Set<string>
+  /** The command's positional fills input fields, so a JSON root that is not an object is rejected, null included. */
+  strictRoot: boolean
 }
 
 /** Merges schema-derived CLI flag values over the JSON input; flags win. */
-function mergeFlagsIntoInput (cmd: Command, jsonInput: unknown, schemaArgs: SchemaArgDefinition[], allRaw: OptionValues): MergedInput {
+function mergeFlagsIntoInput (
+  cmd: Command, jsonInput: unknown, schemaArgs: SchemaArgDefinition[], allRaw: OptionValues,
+  positionalArg?: CommandConfig['positionalArg'],
+  repeatableQueryLists = false,
+): MergedInput {
   let inputValue = jsonInput
   const rawBodyValues: Record<string, RawJsonValue> = {}
   const sortParsedKeys = new Set<string>()
@@ -470,6 +498,9 @@ function mergeFlagsIntoInput (cmd: Command, jsonInput: unknown, schemaArgs: Sche
     // boolean coercion: --flag (no value) -> true, --flag false -> false
     if (arg.type === 'boolean') {
       cliInput[arg.schemaKey] = raw !== 'false'
+    } else if (repeatableQueryLists && isValueOrListQueryArg(arg)) {
+      const items = JSON.parse(raw as string) as string[]
+      cliInput[arg.schemaKey] = items.length === 1 ? items[0] : items
     } else if (arg.type === 'array') {
       try {
         const parsed = JSON.parse(raw as string)
@@ -483,19 +514,32 @@ function mergeFlagsIntoInput (cmd: Command, jsonInput: unknown, schemaArgs: Sche
       }
     } else if (arg.type === 'object') {
       const text = raw as string
-      try {
-        const parsed = JSON.parse(text)
-        cliInput[arg.schemaKey] = parsed
-        if (arg.foundIn === 'body' || arg.foundIn === undefined) {
-          rawBodyValues[arg.schemaKey] = new RawJsonValue(text, parsed)
-        }
-      } catch {
-        // Typeless properties accept a plain string. A value that starts
-        // like JSON still has to parse, so malformed objects do not ship.
-        if (arg.plainStringOk === true && !/^\s*[{["]/.test(text)) {
-          cliInput[arg.schemaKey] = text
-        } else {
-          parseJsonContent(text, `--${arg.cliFlag}`, cmd)
+      // Sort stays on field:direction syntax unless the value is already JSON.
+      if (
+        arg.parseStyle === 'sort-pairs' &&
+        arg.foundIn === 'body' &&
+        !/^\s*[{[]/.test(text)
+      ) {
+        cliInput[arg.schemaKey] = parseSortPairs(text)
+        sortParsedKeys.add(arg.schemaKey)
+      } else {
+        try {
+          const parsed = JSON.parse(text)
+          cliInput[arg.schemaKey] = parsed
+          if (arg.foundIn === 'body' || arg.foundIn === undefined) {
+            rawBodyValues[arg.schemaKey] = new RawJsonValue(text, parsed)
+          }
+        } catch {
+          // Typeless properties, and object-or-string unions, accept a plain
+          // string. A value that starts like JSON still has to parse, so
+          // malformed objects do not ship.
+          if (arg.plainStringOk === true && arg.acceptsArrayForm === true && text.includes(',')) {
+            cliInput[arg.schemaKey] = text.split(',').map((s) => s.trim()).filter((s) => s.length > 0)
+          } else if (arg.plainStringOk === true && !/^\s*[{["]/.test(text)) {
+            cliInput[arg.schemaKey] = text
+          } else {
+            parseJsonContent(text, `--${arg.cliFlag}`, cmd)
+          }
         }
       }
     } else if (
@@ -526,7 +570,27 @@ function mergeFlagsIntoInput (cmd: Command, jsonInput: unknown, schemaArgs: Sche
     }
   }
 
-  if (Object.keys(cliInput).length > 0) {
+  // A positional that fills input fields (inputKey or toInput) stands in for their flags: it wins over JSON input
+  // like a flag, and giving it with the flag of a field it fills is an error rather than a silent precedence.
+  const positionalInput = cmd.processedArgs[0] as string | undefined
+  const fromPositional = positionalInput === undefined
+    ? undefined
+    : positionalArg?.toInput != null
+      ? positionalArg.toInput(positionalInput)
+      : positionalArg?.inputKey != null ? { [positionalArg.inputKey]: positionalInput } : undefined
+  for (const key of Object.keys(fromPositional ?? {})) {
+    if (key in cliInput) {
+      const flag = schemaArgs.find((a) => a.schemaKey === key)?.cliFlag ?? key
+      return cmd.error(`pass ${positionalArg!.name} either as an argument or as --${flag}, not both`)
+    }
+  }
+  Object.assign(cliInput, fromPositional)
+
+  // For those commands, a root that is not an object (null, 42, [], ...) stays as given so validation rejects it;
+  // merging would turn it into an object that passes and sends a request. Other commands keep merging into any
+  // root, as they always have.
+  const strictRoot = positionalArg?.toInput != null || positionalArg?.inputKey != null
+  if (Object.keys(cliInput).length > 0 && (!strictRoot || inputValue === undefined || isPlainObject(inputValue))) {
     inputValue = { ...(inputValue as Record<string, unknown> ?? {}), ...cliInput }
   }
 
@@ -534,7 +598,7 @@ function mergeFlagsIntoInput (cmd: Command, jsonInput: unknown, schemaArgs: Sche
   // so that missing required fields are caught by AJV
   if (inputValue === undefined) inputValue = {}
 
-  return { input: inputValue, rawBodyValues, sortParsedKeys }
+  return { input: inputValue, rawBodyValues, sortParsedKeys, strictRoot }
 }
 
 /** Fails the invocation when the config's command policy blocks this command. */
@@ -584,7 +648,11 @@ async function validateAgainstSchema (
     validationSchema = { ...schema, properties: props }
   }
 
-  const result = validateWithJsonSchema(validationSchema, merged.input)
+  // validateWithJsonSchema reads null as "no input" (an empty config file parses to null), so a JSON null
+  // would pass a schema whose fields are all optional and silently drop the positional.
+  const result: ReturnType<typeof validateWithJsonSchema> = merged.strictRoot && merged.input === null
+    ? { success: false, errors: [{ code: 'type', path: '(root)', path_array: [], message: 'must be object' }] }
+    : validateWithJsonSchema(validationSchema, merged.input)
 
   if (!result.success) {
     if (jsonFormat === true) {
@@ -807,6 +875,9 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       } else if (arg.type === 'enum') {
         const attrName = camelCase(arg.cliFlag)
         cmd.option(`--${arg.cliFlag} <value>`, desc, singleValueGuard<string>(cmd, attrName, `--${arg.cliFlag}`))
+      } else if (config.repeatableQueryLists === true && isValueOrListQueryArg(arg)) {
+        const attrName = camelCase(arg.cliFlag)
+        cmd.option(`--${arg.cliFlag} <string>`, desc, queryListAccumulator(cmd, attrName))
       } else {
         // string: accumulate repeated values with comma separation
         const attrName = camelCase(arg.cliFlag)
@@ -851,7 +922,7 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     const jsonFormat = allRaw.json
     const options = collectOptions(optDefs, allRaw)
     const merged = isJsonSchemaInput(config.input)
-      ? mergeFlagsIntoInput(cmd, readInput(cmd, config), schemaArgs, allRaw)
+      ? mergeFlagsIntoInput(cmd, readInput(cmd, config), schemaArgs, allRaw, config.positionalArg, config.repeatableQueryLists === true)
       : undefined
 
     const positionalValue = config.positionalArg != null

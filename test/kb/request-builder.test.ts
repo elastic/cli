@@ -9,6 +9,7 @@ import { buildKibanaRequestParams } from '../../src/kb/request-builder.ts'
 import type { KbApiDefinition } from '../../src/kb/types.ts'
 import type { ParsedResult } from '../../src/factory.ts'
 import { extractSchemaArgs } from '../../src/lib/json-schema-args.ts'
+import { kbNamespaceFile } from '../helpers/kb-manifest.ts'
 
 function build (def: KbApiDefinition, p: ParsedResult) {
   return buildKibanaRequestParams(def, p, extractSchemaArgs(def.input))
@@ -57,7 +58,7 @@ describe('buildKibanaRequestParams', () => {
 
   it('sends every body field as multipart for a real multipart definition', async () => {
     const { loadKbApisInFile } = await import('../../src/kb/apis.ts')
-    const defs = await loadKbApisInFile('post_saved_objects_resolve_import_errors')
+    const defs = await loadKbApisInFile(kbNamespaceFile('saved-objects', 'post-saved-objects-resolve-import-errors'))
     const def = defs.find((d) => d.name === 'post-saved-objects-resolve-import-errors')
     assert.ok(def != null, 'expected post-saved-objects-resolve-import-errors to exist')
     const result = build(def, parsed({
@@ -72,7 +73,7 @@ describe('buildKibanaRequestParams', () => {
 
   it('sends streams content import as multipart not JSON', async () => {
     const { loadKbApisInFile } = await import('../../src/kb/apis.ts')
-    const defs = await loadKbApisInFile('post_streams_name_content_import')
+    const defs = await loadKbApisInFile(kbNamespaceFile('streams', 'post-streams-name-content-import'))
     const def = defs.find((d) => d.name === 'post-streams-name-content-import')
     assert.ok(def != null, 'expected post-streams-name-content-import to exist')
     const result = build(def, parsed({
@@ -96,28 +97,13 @@ describe('buildKibanaRequestParams', () => {
     assert.deepEqual(stale, [], 'stale multipart endpoint keys')
   })
 
-  it('every PATH_OVERRIDES entry matches a real definition', async () => {
+  it('uses the published get-definitions path', async () => {
     const { loadAllKbApis } = await import('../../src/kb/apis.ts')
-    const { PATH_OVERRIDES } = await import('../../src/kb/request-builder.ts')
-    const real = new Set((await loadAllKbApis()).map((d) => `${d.namespace} ${d.name}`))
-    const stale = [...PATH_OVERRIDES.keys()].filter((key) => !real.has(key))
-    assert.deepEqual(stale, [], 'stale path override keys')
-  })
-
-  it('sends get-definitions-op to /api not the schema /internal path', async () => {
-    const { loadAllKbApis } = await import('../../src/kb/apis.ts')
-    const def = (await loadAllKbApis()).find((d) => d.namespace === 'slo' && d.name === 'get-definitions-op')
-    assert.ok(def != null, 'expected slo get-definitions-op')
-    const result = build(def, parsed({ spaceId: 'default' }))
-    assert.equal(result.path, '/s/default/api/observability/slos/_definitions')
-  })
-
-  it('encodes adversarial spaceId on the get-definitions-op override', async () => {
-    const { loadAllKbApis } = await import('../../src/kb/apis.ts')
-    const def = (await loadAllKbApis()).find((d) => d.namespace === 'slo' && d.name === 'get-definitions-op')
-    assert.ok(def != null, 'expected slo get-definitions-op')
-    const result = build(def, parsed({ spaceId: '../?#/' }))
-    assert.equal(result.path, '/s/' + encodeURIComponent('../?#/') + '/api/observability/slos/_definitions')
+    const def = (await loadAllKbApis()).find((d) => d.namespace === 'slo' && d.name === 'get-definitions')
+    assert.ok(def != null, 'expected slo get-definitions')
+    assert.equal(def.path, '/api/observability/slos/_definitions')
+    const result = build(def, parsed())
+    assert.equal(result.path, '/api/observability/slos/_definitions')
   })
 
   it('upstream schemas still emit no multipart/binary signal (delete MULTIPART_ENDPOINTS when they do)', async () => {
@@ -322,6 +308,28 @@ describe('buildKibanaRequestParams query arrays', () => {
   it('JSON-encodes adversarial query array elements', () => {
     const result = build(defWithQueryArray(), parsed({ agentsIds: ['../', '?#', ''] }))
     assert.deepEqual(result.querystring, { agentsIds: JSON.stringify(['../', '?#', '']) })
+  })
+
+  it('keeps a query array as an array when the schema also accepts a single value', () => {
+    const def: KbApiDefinition = {
+      name: 'find-cases',
+      namespace: 'cases',
+      description: 'Search cases',
+      method: 'GET',
+      path: '/api/cases/_find',
+      input: {
+        type: 'object',
+        properties: {
+          tags: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], 'x-found-in': 'query' },
+        },
+      },
+    }
+    assert.deepEqual(build(def, parsed({ tags: ['a', 'b'] })).querystring, { tags: ['a', 'b'] })
+    assert.deepEqual(build(def, parsed({ tags: 'a' })).querystring, { tags: 'a' })
+    // A string (e.g. from --input-file) is one value, commas and brackets included
+    assert.deepEqual(build(def, parsed({ tags: 'ops,prod' })).querystring, { tags: 'ops,prod' })
+    assert.deepEqual(build(def, parsed({ tags: ',' })).querystring, { tags: ',' })
+    assert.deepEqual(build(def, parsed({ tags: '["a","b"]' })).querystring, { tags: '["a","b"]' })
   })
 
   it('still stringifies scalar query values', () => {

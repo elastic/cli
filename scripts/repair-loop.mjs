@@ -116,7 +116,7 @@ export function extractBkFailureContext (log, maxChars = 4000) {
 
 function firstFailedBkJob (jobs) {
   if (!Array.isArray(jobs)) return null
-  const failed = jobs.filter((job) => job && (job.state === 'failed' || isFailedConclusion(job.conclusion)))
+  const failed = jobs.filter((job) => job && (job.state === 'failed' || job.state === 'timed_out' || isFailedConclusion(job.conclusion)))
   const skip = new Set(['waiter', 'manual', 'trigger', 'group'])
   return failed.find((job) => !skip.has(job.type)) ?? failed[0] ?? null
 }
@@ -203,6 +203,7 @@ export async function downloadBkFirstFailure ({
   )
   if (!buildRes || buildRes.ok !== true) return null
   const data = await buildRes.json()
+  if (typeof data?.state === 'string' && data.state !== 'failed' && data.state !== 'failing') return null
   const job = firstFailedBkJob(data?.jobs)
   if (!job?.id) {
     return {

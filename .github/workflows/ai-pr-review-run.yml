@@ -88,6 +88,13 @@ jobs:
             credentials must set redirect: 'error' or 'manual', never
             rely on the default 'follow'.
 
+            Flag changes that work around bad upstream schema data
+            (override tables keyed by @elastic/schemas names, special
+            cases on def.name, renames of generated commands). Those
+            fixes belong in Kibana, Cloud or ES specs, or
+            elastic/schemas-js, unless a maintainer approved a stopgap
+            and an upstream issue is linked.
+
             Apply ponytail discipline: flag over-engineering, unnecessary
             abstractions, new dependencies that a few lines would replace,
             boilerplate added for later, or anything that could be deleted

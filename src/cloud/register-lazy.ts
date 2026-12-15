@@ -43,6 +43,7 @@ export async function registerCloudCommandsLazy (targetSubNamespace?: string): P
     })),
     { name: 'hosted',     description: 'Manage Elastic Cloud Hosted deployments' },
     { name: 'serverless', description: 'Manage Elastic Serverless projects and resources' },
+    { name: 'monitoring', description: 'Elastic Cloud Monitoring (AutoOps) for deployments, projects, and connected clusters' },
   ]
 
   const cloudGroup = defineGroup(

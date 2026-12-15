@@ -5,10 +5,13 @@
 
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
+import { createServer, type IncomingMessage } from 'node:http'
+import { promisify } from 'node:util'
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
+import { parse as parseYaml } from 'yaml'
 
 const CLI = resolve('dist/cli.js')
 
@@ -56,7 +59,7 @@ describe('elastic config (integration)', () => {
     const res = run([
       'config', 'context', 'add', 'local',
       '--config-file', cfg,
-      '--es-url', 'http://localhost:9200',
+      '--es-url', 'http://es.invalid:9200',
       '--es-api-key', 'k1',
       '--inline-secrets',
     ])
@@ -67,6 +70,74 @@ describe('elastic config (integration)', () => {
       const st = await stat(cfg)
       assert.equal(st.mode & 0o777, 0o600, 'inline secrets must be chmod 0600')
     }
+  })
+
+  it('context add infers counterpart Cloud URLs without overwriting explicit flags', async () => {
+    const own = join(dir, 'inferred.yml')
+    const es = 'https://p-abc.es.us-east-1.aws.elastic.cloud'
+    const kb = 'https://p-abc.kb.us-east-1.aws.elastic.cloud'
+    const fromEs = run(['config', 'context', 'add', 'from-es', '--config-file', own, '--es-url', es])
+    assert.equal(fromEs.exitCode, 0)
+    assert.deepEqual((fromEs.json as { warnings: string[] }).warnings, [`Inferred kibana.url=${kb} from --es-url; pass --kb-url to override.`])
+    const fromKb = run(['config', 'context', 'add', 'from-kb', '--config-file', own, '--kb-url', kb])
+    assert.equal(fromKb.exitCode, 0)
+    assert.deepEqual((fromKb.json as { warnings: string[] }).warnings, [`Inferred elasticsearch.url=${es} from --kb-url; pass --es-url to override.`])
+    const both = run(['config', 'context', 'add', 'both', '--config-file', own, '--es-url', es, '--kb-url', 'https://custom.kb.example.com'])
+    assert.equal(both.exitCode, 0)
+    assert.deepEqual((both.json as { warnings: string[] }).warnings, [])
+    const parsed = parseYaml(await readFile(own, 'utf-8')) as { contexts: Record<string, unknown> }
+    assert.deepEqual(parsed.contexts['from-es'], { elasticsearch: { url: es }, kibana: { url: kb } })
+    assert.deepEqual(parsed.contexts['from-kb'], { elasticsearch: { url: es }, kibana: { url: kb } })
+    assert.deepEqual(parsed.contexts['both'], { elasticsearch: { url: es }, kibana: { url: 'https://custom.kb.example.com' } })
+  })
+
+  describe('context add Kibana URL probe', () => {
+    const kbUrl = 'https://dep.kb.us-west2.gcp.elastic-cloud.com'
+    const settings = JSON.stringify({ defaults: { xpack: { security: { authc: { realms: { saml: {
+      'cloud-saml-kibana': { sp: { acs: `${kbUrl}/api/security/saml/callback` } },
+    } } } } } } })
+
+    // Async spawn: spawnSync would block the event loop serving the fake cluster.
+    async function addWithServer (status: number, flags: string[]): Promise<{ requests: IncomingMessage[], json: { warnings: string[] }, ctx: unknown }> {
+      const requests: IncomingMessage[] = []
+      const server = createServer((req, res) => { requests.push(req); res.writeHead(status).end(status === 200 ? settings : '{}') })
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const { port } = server.address() as { port: number }
+      const own = join(dir, `probe-${port}.yml`)
+      try {
+        const { stdout } = await promisify(execFile)('node', [CLI, 'config', 'context', 'add', 'p', '--config-file', own, '--inline-secrets', '--json', '--es-url', `http://127.0.0.1:${port}`, ...flags])
+        const parsed = parseYaml(await readFile(own, 'utf-8')) as { contexts: Record<string, unknown> }
+        return { requests, json: JSON.parse(stdout) as { warnings: string[] }, ctx: parsed.contexts['p'] }
+      } finally {
+        server.close()
+      }
+    }
+
+    it('reads the Kibana URL from the SAML realm with the given credentials', async () => {
+      const { requests, json, ctx } = await addWithServer(200, ['--es-api-key', 'k'])
+      assert.equal(requests.length, 1)
+      assert.equal(requests[0]?.url, '/_cluster/settings?include_defaults=true&filter_path=defaults.xpack.security.authc.realms.saml.*.sp.acs')
+      assert.equal(requests[0]?.headers.authorization, 'ApiKey k')
+      assert.equal((ctx as { kibana?: { url: string } }).kibana?.url, kbUrl)
+      assert.ok(json.warnings.includes(`Inferred kibana.url=${kbUrl} from Elasticsearch SAML settings; pass --kb-url to override.`))
+    })
+
+    it('uses basic auth when username and password are given', async () => {
+      const { requests, ctx } = await addWithServer(200, ['--es-username', 'u', '--es-password', 'p'])
+      assert.equal(requests[0]?.headers.authorization, `Basic ${Buffer.from('u:p').toString('base64')}`)
+      assert.equal((ctx as { kibana?: { url: string } }).kibana?.url, kbUrl)
+    })
+
+    it('still adds the context without a Kibana URL when the probe fails', async () => {
+      const { json, ctx } = await addWithServer(403, ['--es-api-key', 'k'])
+      assert.equal((ctx as { kibana?: unknown }).kibana, undefined)
+      assert.ok(!json.warnings.some(w => w.startsWith('Inferred')))
+    })
+
+    it('does not probe without credentials or when --kb-url is given', async () => {
+      assert.equal((await addWithServer(200, [])).requests.length, 0)
+      assert.equal((await addWithServer(200, ['--es-api-key', 'k', '--kb-url', 'https://kb.example.com'])).requests.length, 0)
+    })
   })
 
   it('context add without any service flags errors with code=no_fields', () => {
@@ -82,7 +153,7 @@ describe('elastic config (integration)', () => {
     const res = run([
       'config', 'context', 'add', 'local',
       '--config-file', cfg,
-      '--es-url', 'http://localhost:9200',
+      '--es-url', 'http://es.invalid:9200',
       '--es-api-key', 'k1',
       '--inline-secrets',
     ])
@@ -94,7 +165,7 @@ describe('elastic config (integration)', () => {
     const res = run([
       'config', 'context', 'add', 'local',
       '--config-file', cfg,
-      '--es-url', 'http://other:9200',
+      '--es-url', 'http://other.invalid:9200',
       '--es-api-key', 'k1b',
       '--inline-secrets',
       '--force',
@@ -113,7 +184,7 @@ describe('elastic config (integration)', () => {
     const res = run([
       'config', 'context', 'add', 'staging',
       '--config-file', cfg,
-      '--es-url', 'https://staging:9200',
+      '--es-url', 'https://staging.invalid:9200',
       '--es-api-key', 'k2',
       '--inline-secrets',
     ])
@@ -182,7 +253,7 @@ describe('elastic config (integration)', () => {
     const res = run([
       'config', 'context', 'add', 'withsecret',
       '--config-file', cfg,
-      '--es-url', 'http://localhost:9200',
+      '--es-url', 'http://es.invalid:9200',
       '--es-api-key', 'supersecret',
       '--inline-secrets',
     ])

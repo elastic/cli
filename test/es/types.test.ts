@@ -155,6 +155,30 @@ describe('validateApiDefinition', () => {
     assert.throws(() => validateApiDefinition(def), /x-found-in.*path|path.*template.*index/i)
   })
 
+  it('allows an x-found-in: "path" field whose {token} is only in a same-method x-urls entry', () => {
+    const def: EsApiDefinition = {
+      ...validBase(),
+      path: '/_cluster/stats',
+      input: {
+        ...schema({ node_id: { type: 'string', 'x-found-in': 'path' } }),
+        'x-urls': [{ path: '/_cluster/stats', methods: ['GET'] }, { path: '/_cluster/stats/nodes/{node_id}', methods: ['GET'] }],
+      },
+    }
+    assert.doesNotThrow(() => validateApiDefinition(def))
+  })
+
+  it('rejects an x-found-in: "path" field whose {token} is only in a different-method x-urls entry', () => {
+    const def: EsApiDefinition = {
+      ...validBase(),
+      path: '/_cluster/stats',
+      input: {
+        ...schema({ node_id: { type: 'string', 'x-found-in': 'path' } }),
+        'x-urls': [{ path: '/_cluster/stats/nodes/{node_id}', methods: ['POST'] }],
+      },
+    }
+    assert.throws(() => validateApiDefinition(def), /no \{node_id\} token/)
+  })
+
   it('allows an optional x-found-in: "path" field if it has a {token} in path', () => {
     const def: EsApiDefinition = {
       ...validBase(),

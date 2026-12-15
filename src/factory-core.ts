@@ -78,7 +78,23 @@ export interface CommandConfig {
   name: string
   description: string
   options?: OptionDefinition[]
-  positionalArg?: { name: string; description: string; required?: boolean }
+  /** Optional positional argument; `inputKey` and `toInput` are two ways to turn its value into input. */
+  positionalArg?: {
+    name: string
+    description: string
+    required?: boolean
+    /**
+     * Fills this input schema field with the positional value before validation, as an alternative to the
+     * field's flag. Giving both is an error.
+     */
+    inputKey?: string
+    /**
+     * Maps the positional value onto schema input fields before validation, for a value that can fill
+     * different fields, so the schema can require them and `--dry-run` rejects what a real run would.
+     * Like `inputKey`, the fields win over JSON input, and also giving one of them as a flag is an error.
+     */
+    toInput?: (value: string) => Record<string, unknown>
+  }
   handler: (parsed: ParsedResult) => HandlerResult | Promise<HandlerResult>
   /** JSON Schema object for structured input (properties carry `x-found-in` routing). */
   input?: Record<string, unknown>
@@ -96,6 +112,12 @@ export interface CommandConfig {
    * When absent, all properties are shown (today's full-superset behavior).
    */
   target?: AvailabilityTarget
+  /**
+   * Collect string query flags that also accept a list (`anyOf: [string, string[]]`): repeated flags
+   * and JSON arrays of strings become items, any other value stays one raw string.
+   * Without it, repeated flags are comma-joined.
+   */
+  repeatableQueryLists?: boolean
 }
 
 /** Configuration for a command group (namespace). */
@@ -194,10 +216,8 @@ export function isCommandAllowed (commandDotPath: string, policy: CommandPolicy 
 
   if (policy.profile != null) {
     const profilePolicy = resolveBuiltinProfile(policy.profile)
-    if (profilePolicy != null) {
-      if (!profilePolicy.allowed.some(matches)) return false
-      if (profilePolicy.blocked?.some(matches)) return false
-    }
+    if (profilePolicy.allowed != null && !profilePolicy.allowed.some(matches)) return false
+    if (profilePolicy.blocked?.some(matches)) return false
     if (policy.blocked != null) return !policy.blocked.some(matches)
     return true
   }

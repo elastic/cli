@@ -22,6 +22,8 @@ Loading goes through `requireSchemaModule()` (`src/lib/json-schema-refs.ts`), a 
 
 **Do not**: Eagerly load every namespace file at startup, or bypass `createSidecarResolver`'s per-file memoization when resolving `$ref`s — either regresses the heap/latency numbers this design fixed. There is currently no local regeneration path for these schemas; they come from whatever `@elastic/schemas` version is installed.
 
+**Bun binaries embed schemas via a generated loader map.** `bun build --compile` only embeds modules reached through a string-literal `import()`, so `scripts/generate-schema-loaders.mjs` emits `dist/schema-loaders.generated.js` and `src/bun-entry.ts` installs it with `setSchemaLoaders()`. When you add a new `@elastic/schemas` subpath that is loaded at runtime (a new `requireSchemaModule()` prefix or `createDefinitionResolver()` base, e.g. a new product like `auto-ops`), add both its `tools/apis/*.js` dir and its `json/*.json` manifest to the `groups` list in that script. Otherwise unit tests pass but the CI `Binary smoke` job fails with `Cannot find module '@elastic/schemas/...'`.
+
 ## Schema Composition and `x-` Metadata
 
 As of `@elastic/schemas` 0.5.1, every request document in all four namespaces is a plain `{ type: 'object', properties, required }` object. Composition survives only *inside* properties (`$ref`, `anyOf`, `oneOf`), which `src/lib/json-schema-refs.ts` inlines from the sidecar `_defs.json` / `_types.json` files. `flattenComposition()` in `src/kb/apis.ts` and `resolveRootRef()` in `src/lib/json-schema-refs.ts` handle root-level `allOf` / `oneOf` / `$ref`; no current definition reaches either, and both are kept so an upstream regression degrades into correct behaviour rather than silently-missing CLI flags. `resolveRootRef()` throws instead of returning an empty schema when a root `$ref` does not resolve to an object with properties.
@@ -37,6 +39,17 @@ Properties and roots carry `x-` annotations. Two classes, and the distinction ma
 | `x-destructive`, `x-response-type` | root | user-facing | duplicates of the definition's own fields |
 
 **Do not**: strip `x-` keys by prefix. `stripTransportMeta()` in `src/factory-core.ts` removes the routing class by explicit name so user-facing annotations survive into `--help --json`. Routing metadata leaking into schema output violates the transport-abstraction requirement in AGENTS.md.
+
+## Ownership of Schema Data
+
+| Defect | Owner |
+|---|---|
+| `operationId`s, summaries, parameter names or types in the spec | Kibana / Elasticsearch / Cloud spec source |
+| Name normalization, `x-` annotations, path/body routing, sidecar `_defs.json` / `_types.json` | [`elastic/schemas-js`](https://github.com/elastic/schemas-js) (published as `@elastic/schemas`) |
+| Client generation shared with other SDKs | `elastic/elastic-client-generator-js` |
+| Output format, grouping, aliases, prompts, policy, config | this repo |
+
+**Do not**: work around upstream data in this repo with override tables or special cases. File an issue in the owning repo and link it. Precedent: schemas-js#67 fixed a malformed operation name upstream. See "Fix at the source" in AGENTS.md.
 
 ## `cli-schema.ts` — CLI Structure Emitter
 

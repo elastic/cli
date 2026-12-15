@@ -248,6 +248,226 @@ describe('defineCommand', () => {
       assert.equal(received[0].arg, 'ingest pipelines')
     })
 
+    describe('toInput', () => {
+      function searchCommand (received: ParsedResult[]): OpaqueCommandHandle {
+        const cmd = defineCommand({
+          name: 'search',
+          description: 'Search docs',
+          input: { type: 'object', properties: { query: { type: 'string' }, topic: { type: 'string' } }, required: ['query'], additionalProperties: false },
+          positionalArg: { name: 'query', description: 'Search query', required: false, toInput: (query) => ({ query }) },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        cmd.exitOverride()
+        cmd.configureOutput({ writeOut: () => {}, writeErr: () => {} })
+        return cmd
+      }
+
+      async function run (argv: string[], stdin = ''): Promise<{ received: ParsedResult[]; failed: boolean }> {
+        const received: ParsedResult[] = []
+        const restore = _testSetStdinReader(() => stdin)
+        let failed = false
+        try {
+          await searchCommand(received).parseAsync(argv, { from: 'user' })
+        } catch {
+          failed = true
+        } finally {
+          restore()
+          process.exitCode = 0
+        }
+        return { received, failed }
+      }
+
+      it('maps the positional value into the input before validation', async () => {
+        const { received, failed } = await run(['ingest pipelines'])
+        assert.equal(failed, false)
+        assert.deepEqual(received[0]?.input, { query: 'ingest pipelines' })
+      })
+
+      // Like inputKey: a silent precedence between the two is easy to miss.
+      it('errors when the positional and a flag fill the same field, also under --dry-run', async () => {
+        for (const extra of [[], ['--dry-run']]) {
+          const { received, failed } = await run(['positional', '--query', 'flag', ...extra])
+          assert.equal(failed, true, extra.join(' '))
+          assert.equal(received.length, 0)
+        }
+      })
+
+      it('merges the positional with flags for other fields', async () => {
+        const { received } = await run(['positional', '--topic', 'flag'])
+        assert.deepEqual(received[0]?.input, { query: 'positional', topic: 'flag' })
+      })
+
+      it('lets the positional win over JSON input, like a flag', async () => {
+        const { received } = await run(['positional'], '{"query":"json","topic":"json"}')
+        assert.deepEqual(received[0]?.input, { query: 'positional', topic: 'json' })
+      })
+
+      // Only an object can take the positional's fields; any other root is left for the schema to reject.
+      for (const root of ['null', '42', 'true', '[]', '["x"]', '"text"']) {
+        it(`rejects the JSON root ${root} instead of turning it into an object, also under --dry-run`, async () => {
+          // Flags must not rescue it either: they would otherwise merge into a fresh object.
+          for (const extra of [[], ['--dry-run'], ['--topic', 'flag'], ['--topic', 'flag', '--dry-run']]) {
+            const { received, failed } = await run(['positional', ...extra], root)
+            assert.equal(failed, true, `${root} ${extra.join(' ')}`)
+            assert.equal(received.length, 0)
+          }
+        })
+      }
+
+      // The schema has no required field, so a null root that reads as "no input" would pass and drop the positional.
+      it('rejects a null JSON root even when every input field is optional', async () => {
+        for (const extra of [[], ['--dry-run']]) {
+          const received: ParsedResult[] = []
+          const restore = _testSetStdinReader(() => 'null')
+          let failed = false
+          try {
+            const cmd = defineCommand({
+              name: 'list',
+              description: 'List',
+              input: { type: 'object', properties: { api: { type: 'string' } }, additionalProperties: false },
+              positionalArg: { name: 'api', description: 'API', required: false, toInput: (api) => ({ api }) },
+              handler: (parsed) => { received.push(parsed); return {} },
+            })
+            cmd.exitOverride()
+            cmd.configureOutput({ writeOut: () => {}, writeErr: () => {} })
+            await cmd.parseAsync(['elasticsearch', ...extra], { from: 'user' })
+          } catch {
+            failed = true
+          } finally {
+            restore()
+            process.exitCode = 0
+          }
+          assert.equal(failed, true, extra.join(' '))
+          assert.equal(received.length, 0)
+        }
+      })
+
+      it('still merges flags into a JSON object', async () => {
+        const { received, failed } = await run(['--query', 'flag'], '{"query":1}')
+        assert.equal(failed, false)
+        assert.deepEqual(received[0]?.input, { query: 'flag' })
+      })
+
+      it('fails validation without the value, also under --dry-run, before the handler runs', async () => {
+        for (const argv of [[], ['--dry-run']]) {
+          const { received, failed } = await run(argv)
+          assert.equal(failed, true, argv.join(' '))
+          assert.equal(received.length, 0)
+        }
+      })
+    })
+
+    // Only commands whose positional fills input fields are strict about the JSON root (#825 review).
+    describe('without a positional that fills input', () => {
+      async function runPlain (argv: string[], stdin: string): Promise<{ received: ParsedResult[]; failed: boolean }> {
+        const received: ParsedResult[] = []
+        const restore = _testSetStdinReader(() => stdin)
+        let failed = false
+        try {
+          const cmd = defineCommand({
+            name: 'create',
+            description: 'Create',
+            input: { type: 'object', properties: { name: { type: 'string' } }, additionalProperties: false },
+            handler: (parsed) => { received.push(parsed); return {} },
+          })
+          cmd.exitOverride()
+          cmd.configureOutput({ writeOut: () => {}, writeErr: () => {} })
+          await cmd.parseAsync(argv, { from: 'user' })
+        } catch {
+          failed = true
+        } finally {
+          restore()
+          process.exitCode = 0
+        }
+        return { received, failed }
+      }
+
+      it('still reads a null JSON root as no input', async () => {
+        const { received, failed } = await runPlain([], 'null')
+        assert.equal(failed, false)
+        assert.deepEqual(received[0]?.input, {})
+      })
+
+      for (const root of ['null', '42', 'true', '[]']) {
+        it(`still merges flags into the JSON root ${root}`, async () => {
+          const { received, failed } = await runPlain(['--name', 'x'], root)
+          assert.equal(failed, false)
+          assert.deepEqual(received[0]?.input, { name: 'x' })
+        })
+      }
+    })
+
+    describe('with inputKey', () => {
+      // Commands with an input schema read stdin when it is not a TTY; on Windows CI that read never ends.
+      let origIsTTY: boolean | undefined
+      beforeEach(() => {
+        origIsTTY = process.stdin.isTTY
+        Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true, writable: true })
+      })
+      afterEach(() => {
+        Object.defineProperty(process.stdin, 'isTTY', { value: origIsTTY, configurable: true, writable: true })
+      })
+
+      it('fills the named input field from the positional value before validation', async () => {
+        const received: ParsedResult[] = []
+        const cmd = defineCommand({
+          name: 'ask',
+          description: 'Ask',
+          input: jsonSchema({ message: { type: 'string' }, topic: { type: 'string' } }, ['message']),
+          positionalArg: { name: 'message', description: 'Message', required: false, inputKey: 'message' },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        await invokeAsync(cmd, ['why is it slow?', '--topic', 'checkout'])
+        assert.equal(received.length, 1)
+        assert.deepEqual(received[0].input, { message: 'why is it slow?', topic: 'checkout' })
+      })
+
+      it('still accepts the input field as a flag when the positional is omitted', async () => {
+        const received: ParsedResult[] = []
+        const cmd = defineCommand({
+          name: 'ask',
+          description: 'Ask',
+          input: jsonSchema({ message: { type: 'string' } }, ['message']),
+          positionalArg: { name: 'message', description: 'Message', required: false, inputKey: 'message' },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        await invokeAsync(cmd, ['--message', 'hi'])
+        assert.deepEqual(received[0].input, { message: 'hi' })
+      })
+
+      it('errors when the positional and its flag are both given', async () => {
+        const received: ParsedResult[] = []
+        const cmd = defineCommand({
+          name: 'ask',
+          description: 'Ask',
+          input: jsonSchema({ message: { type: 'string' } }, ['message']),
+          positionalArg: { name: 'message', description: 'Message', required: false, inputKey: 'message' },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        const err = await captureErrAsync(cmd, ['one', '--message', 'two'])
+        assert.equal(received.length, 0)
+        assert.match(err, /--message/)
+      })
+
+      it('emits input_validation_failed JSON when the positional and its flag are both given with --json', async () => {
+        const received: ParsedResult[] = []
+        const cmd = defineCommand({
+          name: 'ask',
+          description: 'Ask',
+          input: jsonSchema({ message: { type: 'string' } }, ['message']),
+          positionalArg: { name: 'message', description: 'Message', required: false, inputKey: 'message' },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        const { stdout, stderr, exitCode } = await invokeCapturingStreams(cmd, ['--json'], ['one', '--message', 'two'])
+        assert.equal(received.length, 0)
+        assert.equal(stdout, '')
+        assert.deepEqual(JSON.parse(stderr), {
+          error: { code: 'input_validation_failed', message: 'pass message either as an argument or as --message, not both' },
+        })
+        assert.equal(exitCode, 1)
+      })
+    })
+
     it('sets parsed.arg to undefined when no positionalArg is declared', async () => {
       const received: ParsedResult[] = []
       const cmd = defineCommand({
@@ -1887,6 +2107,51 @@ describe('defineCommand', () => {
       }
     })
 
+    describe('value-or-list query flags', () => {
+      const schema = jsonSchema({
+        tags: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], 'x-found-in': 'query' },
+      })
+      async function captureTags (argv: string[], repeatableQueryLists?: boolean): Promise<unknown> {
+        let captured: unknown
+        const cmd = defineCommand({
+          name: 'find-cases',
+          description: 'Find',
+          input: schema,
+          ...(repeatableQueryLists !== undefined ? { repeatableQueryLists } : {}),
+          handler: (parsed) => { captured = (parsed.input as Record<string, unknown>).tags; return {} },
+        })
+        await invokeAsync(cmd, argv)
+        return captured
+      }
+
+      it('with repeatableQueryLists, turns repeated flags and JSON string arrays into a list', async () => {
+        const cases: Array<[string[], unknown]> = [
+          [['--tags', 'a'], 'a'],
+          [['--tags', '2024'], '2024'],
+          [['--tags', 'true'], 'true'],
+          [['--tags', 'null'], 'null'],
+          [['--tags', 'a,b'], 'a,b'],
+          [['--tags', '{"a":1}'], '{"a":1}'],
+          [['--tags', '"quoted"'], '"quoted"'],
+          [['--tags', '[1,2]'], '[1,2]'],
+          [['--tags', '["a"]'], 'a'],
+          [['--tags', '["a","b"]'], ['a', 'b']],
+          [['--tags', '["a,b"]'], 'a,b'],
+          [['--tags', '["a,b","c"]'], ['a,b', 'c']],
+          [['--tags', 'a', '--tags', 'b'], ['a', 'b']],
+          [['--tags', '["a","b"]', '--tags', 'c'], ['a', 'b', 'c']],
+        ]
+        for (const [argv, expected] of cases) {
+          assert.deepEqual(await captureTags(argv, true), expected, argv.join(' '))
+        }
+      })
+
+      it('without repeatableQueryLists, keeps today\'s comma-joined string', async () => {
+        assert.equal(await captureTags(['--tags', 'a', '--tags', 'b']), 'a,b')
+        assert.equal(await captureTags(['--tags', '["a","b"]']), '["a","b"]')
+      })
+    })
+
     it('wraps a scalar for oneOf(array, null) body flags', async () => {
       const schema = jsonSchema({
         ids: {
@@ -3058,10 +3323,22 @@ describe('isCommandAllowed', () => {
     assert.equal(isCommandAllowed('stack.es.search', { profile: 'default' }), true)
   })
 
-  it('profile stack: allows all commands (no restriction)', () => {
+  it('profile stack: allows all commands except serverless-only ones', () => {
     assert.equal(isCommandAllowed('cloud.hosted.deployments.list', { profile: 'stack' }), true)
     assert.equal(isCommandAllowed('cloud.serverless.projects.search.list', { profile: 'stack' }), true)
     assert.equal(isCommandAllowed('anything.at.all', { profile: 'stack' }), true)
+    assert.equal(isCommandAllowed('nightshift.ask', { profile: 'stack' }), false)
+  })
+
+  it('profile serverless and default: allow nightshift commands', () => {
+    assert.equal(isCommandAllowed('nightshift.ask', { profile: 'serverless' }), true)
+    assert.equal(isCommandAllowed('nightshift.ask', { profile: 'default' }), true)
+  })
+
+  it('profile stack: an extra blocked entry still applies', () => {
+    const policy = { profile: 'stack' as const, blocked: ['stack.es.ml.*'] }
+    assert.equal(isCommandAllowed('stack.es.ml.get-records', policy), false)
+    assert.equal(isCommandAllowed('stack.es.search', policy), true)
   })
 
   it('profile + blocked: profile allows but blocked further restricts', () => {
@@ -3606,6 +3883,43 @@ describe('repeated flags', () => {
     })
     await invokeAsync(cmd, ['--fields', 'title,status'])
     assert.deepEqual(captured, { fields: ['title', 'status'] })
+  })
+
+  it('object-or-string body flag parses a JSON object and keeps a plain string', async () => {
+    const schema = jsonSchema({
+      script: { anyOf: [{ type: 'object' }, { type: 'string' }], 'x-found-in': 'body' },
+    })
+    let captured: unknown
+    const cmd = defineCommand({
+      name: 'update-by-query',
+      description: 'Update by query',
+      input: schema,
+      handler: (parsed) => { captured = parsed.input; return {} },
+    })
+    const script = { source: 'ctx._source.age++', lang: 'painless' }
+    await invokeAsync(cmd, ['--script', JSON.stringify(script)])
+    assert.deepEqual(captured, { script })
+
+    await invokeAsync(cmd, ['--script', 'ctx._source.age++'])
+    assert.deepEqual(captured, { script: 'ctx._source.age++' })
+  })
+
+  it('object-or-string sort flag still parses field:direction pairs', async () => {
+    const schema = jsonSchema({
+      sort: {
+        anyOf: [{ type: 'string' }, { type: 'object' }, { type: 'array', items: { type: 'string' } }],
+        'x-found-in': 'body',
+      },
+    })
+    let captured: unknown
+    const cmd = defineCommand({
+      name: 'search',
+      description: 'Search',
+      input: schema,
+      handler: (parsed) => { captured = parsed.input; return {} },
+    })
+    await invokeAsync(cmd, ['--sort', 'views:desc,timestamp:asc'])
+    assert.deepEqual(captured, { sort: [{ views: 'desc' }, { timestamp: 'asc' }] })
   })
 
   it('single-value union(string, array) body arg stays a string', async () => {
@@ -4292,7 +4606,8 @@ async function captureStreams(fn: () => Promise<void>): Promise<{ stdout: string
       /* swallow -- caller inspects captured output */
     } finally {
       exitCode = process.exitCode ?? 0
-      process.exitCode = origExitCode as typeof process.exitCode
+      // Bun ignores `process.exitCode = undefined`, which would leak this command's exit code.
+      process.exitCode = origExitCode ?? 0
     }
   })
   return { stdout: stdout.join(''), stderr: stderr.join(''), exitCode }
