@@ -21,6 +21,11 @@ export interface CloudRequestParams {
   body?: unknown
 }
 
+function hasIfMatch (headers: Record<string, string> | undefined): boolean {
+  if (headers == null) return false
+  return Object.keys(headers).some((name) => name.toLowerCase() === 'if-match')
+}
+
 /**
  * Lightweight HTTP client for Elastic Cloud control plane APIs.
  *
@@ -77,7 +82,7 @@ export class CloudClient {
 
     if (!response.ok) {
       const text = await readText(response)
-      const message = response.status === 412 && params.headers?.['If-Match'] != null
+      const message = response.status === 412 && hasIfMatch(params.headers)
         ? 'ETag mismatch, GET again'
         : `Cloud API error ${response.status}: ${text}`
       throw new HttpResponseError(response.status, text, message)
