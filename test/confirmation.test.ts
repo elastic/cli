@@ -147,6 +147,29 @@ describe('confirmation guard', { concurrency: false }, () => {
       assert.match(captured.stderr.join(''), /permanently deletes AutoOps metrics/)
     })
 
+    it('puts confirmPrompt in the JSON error and leaves stderr parseable', async () => {
+      let handlerCalled = false
+      const cmd = defineCommand({
+        name: 'disconnect',
+        description: 'Disconnect a cluster',
+        intent: {
+          destructive: true,
+          confirmPrompt: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+        },
+        handler: () => { handlerCalled = true; return {} },
+      })
+      let err = ''
+      const captured = await captureDuring(async () => {
+        err = await captureErrAsync(cmd, ['--json'], [])
+      })
+      assert.equal(handlerCalled, false)
+      assert.equal(captured.stderr.join('').includes('AutoOps metrics'), false)
+      const parsed = JSON.parse(err) as { error: { code: string; message: string } }
+      assert.equal(parsed.error.code, 'confirmation_required')
+      assert.match(parsed.error.message, /Pass --yes/)
+      assert.match(parsed.error.message, /permanently deletes AutoOps metrics/)
+    })
+
     it('does not print the Cloud Connect warning for a generic destructive command', async () => {
       const cmd = defineCommand({
         name: 'delete',
