@@ -135,6 +135,34 @@ describe('getCloudClient', () => {
     assert.equal(captured.redirect, 'error')
   })
 
+  it('returns the body from request and the ETag from requestWithMeta', async () => {
+    setResolvedConfig({ context: { cloud: { url: 'https://api.elastic-cloud.com', auth: { api_key: 'k' } } } })
+    const client = getCloudClient()
+    let captured: RequestInit = {}
+    const etag = '"' + '../x?#' + '"'
+    client._testSetFetch(((url: string, init: RequestInit) => {
+      captured = init
+      return Promise.resolve(new Response(JSON.stringify({ id: 'c1' }), {
+        status: 200,
+        headers: { etag, 'content-type': 'application/json' },
+      }))
+    }) as typeof fetch)
+
+    const body = await client.request({ method: 'GET', path: '/api/v1/cloud-connected/clusters/c1' })
+    assert.deepEqual(body, { id: 'c1' })
+    const meta = await client.requestWithMeta({ method: 'GET', path: '/api/v1/cloud-connected/clusters/c1' })
+    assert.deepEqual(meta, { body: { id: 'c1' }, etag })
+    assert.equal(captured.redirect, 'error')
+  })
+
+  it('omits etag when the response has no ETag header', async () => {
+    setResolvedConfig({ context: { cloud: { url: 'https://api.elastic-cloud.com', auth: { api_key: 'k' } } } })
+    const client = getCloudClient()
+    client._testSetFetch((() => Promise.resolve(new Response('{}', { status: 200 }))) as typeof fetch)
+    const meta = await client.requestWithMeta({ method: 'GET', path: '/api/v1/deployments' })
+    assert.deepEqual(meta, { body: {} })
+  })
+
   it('leaves a 412 that did not send If-Match as a Cloud API error', async () => {
     setResolvedConfig({ context: { cloud: { url: 'https://api.elastic-cloud.com', auth: { api_key: 'k' } } } })
     const client = getCloudClient()
