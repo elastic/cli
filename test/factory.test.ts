@@ -4538,6 +4538,27 @@ describe('JSON schema in help output', () => {
       assert.equal(open['additionalProperties'], undefined)
     })
 
+    it('closed help root still lists keys hidden by the availability target (#801)', async () => {
+      // Validation accepts hidden keys, so help must not claim they are forbidden.
+      const cmd = defineCommand({
+        name: 'query',
+        description: 'Query',
+        input: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            time_zone: { type: 'string', 'x-availability': { stack: { since: '9.4.0' } } },
+          },
+        },
+        target: [9, 2] as import('../src/lib/availability.ts').AvailabilityTarget,
+        rejectUnknownKeys: true,
+        handler: () => ({}),
+      })
+      const schema = (await captureJsonHelp(cmd)).parsed as Record<string, unknown>
+      assert.equal(schema['additionalProperties'], false)
+      assert.ok('time_zone' in (schema['properties'] as Record<string, unknown>))
+    })
+
     it('JSON output is the raw schema with type and properties at the top level', async () => {
       const cmd = defineCommand({
         name: 'search',

@@ -620,6 +620,21 @@ function enforceCommandPolicy (cmd: Command, policy: CommandPolicy | undefined, 
   }
 }
 
+/**
+ * Closes the input root (`additionalProperties: false`) unless the schema sets it already.
+ * Only the root is closed; nested values keep their existing validation. Properties that
+ * availability filtering removed from `schema` are re-added as `{}` because the ES builder
+ * still sends them, so they must stay accepted rather than become "unknown".
+ */
+function closeInputRoot (schema: Record<string, unknown>, fullInput: Record<string, unknown> | undefined): Record<string, unknown> {
+  if (schema['additionalProperties'] !== undefined) return schema
+  const props = { ...(schema['properties'] as Record<string, unknown> | undefined) }
+  for (const key of Object.keys((fullInput?.['properties'] as Record<string, unknown> | undefined) ?? {})) {
+    if (!(key in props)) props[key] = {}
+  }
+  return { ...schema, properties: props, additionalProperties: false }
+}
+
 /** Validates merged input with AJV and returns it with schema defaults applied; fails the invocation on errors. */
 async function validateAgainstSchema (
   cmd: Command, schema: Record<string, unknown>, schemaArgs: SchemaArgDefinition[], merged: MergedInput, jsonFormat: unknown,
@@ -649,17 +664,7 @@ async function validateAgainstSchema (
     validationSchema = { ...schema, properties: props }
   }
 
-  // Only the root is closed; nested values keep their existing validation.
-  // Keys hidden by availability filtering are still sent by the builder, so they
-  // stay accepted (unvalidated, as before) rather than becoming unknown.
-  if (config.rejectUnknownKeys === true && validationSchema['additionalProperties'] === undefined) {
-    const props = { ...(validationSchema['properties'] as Record<string, unknown> | undefined) }
-    const fullProps = config.input?.['properties'] as Record<string, unknown> | undefined
-    for (const key of Object.keys(fullProps ?? {})) {
-      if (!(key in props)) props[key] = {}
-    }
-    validationSchema = { ...validationSchema, properties: props, additionalProperties: false }
-  }
+  if (config.rejectUnknownKeys === true) validationSchema = closeInputRoot(validationSchema, config.input)
 
   // validateWithJsonSchema reads null as "no input" (an empty config file parses to null), so a JSON null
   // would pass a schema whose fields are all optional and silently drop the positional.
@@ -923,9 +928,9 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
   }
 
   // Agents read `--help --json` to learn valid input, so it must show the closed root too.
-  const helpSchema = isJsonSchemaInput(effectiveInput) && config.rejectUnknownKeys === true && effectiveInput['additionalProperties'] === undefined
-    ? { ...effectiveInput, additionalProperties: false }
-    : isJsonSchemaInput(effectiveInput) ? effectiveInput : undefined
+  const helpSchema = !isJsonSchemaInput(effectiveInput) ? undefined
+    : config.rejectUnknownKeys === true ? closeInputRoot(effectiveInput, config.input)
+      : effectiveInput
   configureHelpWithSchema(cmd, helpSchema, config.target)
 
   Object.defineProperty(cmd, '_commandConfig', {
