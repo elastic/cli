@@ -45,6 +45,7 @@ function buildLeafHandle (
     ...(intent != null ? { intent } : {}),
     ...(def.responseType === 'text' ? { formatOutput: formatTextResponse } : {}),
     ...(target !== undefined ? { target } : {}),
+    repeatableQueryLists: true,
   })
 }
 

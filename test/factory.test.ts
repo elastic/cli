@@ -2107,6 +2107,51 @@ describe('defineCommand', () => {
       }
     })
 
+    describe('value-or-list query flags', () => {
+      const schema = jsonSchema({
+        tags: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], 'x-found-in': 'query' },
+      })
+      async function captureTags (argv: string[], repeatableQueryLists?: boolean): Promise<unknown> {
+        let captured: unknown
+        const cmd = defineCommand({
+          name: 'find-cases',
+          description: 'Find',
+          input: schema,
+          ...(repeatableQueryLists !== undefined ? { repeatableQueryLists } : {}),
+          handler: (parsed) => { captured = (parsed.input as Record<string, unknown>).tags; return {} },
+        })
+        await invokeAsync(cmd, argv)
+        return captured
+      }
+
+      it('with repeatableQueryLists, turns repeated flags and JSON string arrays into a list', async () => {
+        const cases: Array<[string[], unknown]> = [
+          [['--tags', 'a'], 'a'],
+          [['--tags', '2024'], '2024'],
+          [['--tags', 'true'], 'true'],
+          [['--tags', 'null'], 'null'],
+          [['--tags', 'a,b'], 'a,b'],
+          [['--tags', '{"a":1}'], '{"a":1}'],
+          [['--tags', '"quoted"'], '"quoted"'],
+          [['--tags', '[1,2]'], '[1,2]'],
+          [['--tags', '["a"]'], 'a'],
+          [['--tags', '["a","b"]'], ['a', 'b']],
+          [['--tags', '["a,b"]'], 'a,b'],
+          [['--tags', '["a,b","c"]'], ['a,b', 'c']],
+          [['--tags', 'a', '--tags', 'b'], ['a', 'b']],
+          [['--tags', '["a","b"]', '--tags', 'c'], ['a', 'b', 'c']],
+        ]
+        for (const [argv, expected] of cases) {
+          assert.deepEqual(await captureTags(argv, true), expected, argv.join(' '))
+        }
+      })
+
+      it('without repeatableQueryLists, keeps today\'s comma-joined string', async () => {
+        assert.equal(await captureTags(['--tags', 'a', '--tags', 'b']), 'a,b')
+        assert.equal(await captureTags(['--tags', '["a","b"]']), '["a","b"]')
+      })
+    })
+
     it('wraps a scalar for oneOf(array, null) body flags', async () => {
       const schema = jsonSchema({
         ids: {

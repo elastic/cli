@@ -112,6 +112,12 @@ export interface CommandConfig {
    * When absent, all properties are shown (today's full-superset behavior).
    */
   target?: AvailabilityTarget
+  /**
+   * Collect string query flags that also accept a list (`anyOf: [string, string[]]`): repeated flags
+   * and JSON arrays of strings become items, any other value stays one raw string.
+   * Without it, repeated flags are comma-joined.
+   */
+  repeatableQueryLists?: boolean
 }
 
 /** Configuration for a command group (namespace). */
