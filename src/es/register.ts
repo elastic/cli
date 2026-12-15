@@ -65,6 +65,9 @@ function buildLeafHandle (
     description: def.description,
     ...(def.input !== undefined ? { input: def.input } : {}),
     readOnly: def.method === 'GET' || def.method === 'HEAD',
+    // The ES request builder sends only schema-declared keys, so an undeclared key
+    // must fail validation instead of being dropped (elastic/cli#801).
+    rejectUnknownKeys: true,
     handler: async (parsed) => {
       const { createEsHandler } = await import('./handler.js')
       return createEsHandler(def, schemaArgs)(parsed)
