@@ -17,6 +17,7 @@ export interface CloudRequestParams {
   method: HttpMethod
   path: string
   querystring?: Record<string, string>
+  headers?: Record<string, string>
   body?: unknown
 }
 
@@ -55,6 +56,10 @@ export class CloudClient {
       'Authorization': `ApiKey ${this.apiKey}`,
       'Accept': 'application/json',
     }
+    for (const [name, value] of Object.entries(params.headers ?? {})) {
+      if (name.toLowerCase() === 'authorization' || name.toLowerCase() === 'content-type') continue
+      headers[name] = value
+    }
 
     const init: RequestInit = { method: params.method, headers, redirect: 'error' }
 
@@ -67,7 +72,10 @@ export class CloudClient {
 
     if (!response.ok) {
       const text = await readText(response)
-      throw new HttpResponseError(response.status, text, `Cloud API error ${response.status}: ${text}`)
+      const message = response.status === 412 && params.headers?.['If-Match'] != null
+        ? 'ETag mismatch, GET again'
+        : `Cloud API error ${response.status}: ${text}`
+      throw new HttpResponseError(response.status, text, message)
     }
 
     const contentType = response.headers.get('content-type') ?? ''

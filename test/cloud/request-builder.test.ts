@@ -300,6 +300,54 @@ describe('buildCloudRequestParams', () => {
   })
 })
 
+describe('buildCloudRequestParams headers', () => {
+  const def: CloudApiDefinition = {
+    name: 'delete-cluster',
+    namespace: 'clusters',
+    description: 'Disconnect',
+    method: 'DELETE',
+    path: '/api/v1/cloud-connected/clusters/{id}',
+    destructive: true,
+    input: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'ID', 'x-found-in': 'path' },
+        'If-Match': { type: 'string', description: 'ETag', 'x-found-in': 'header' },
+        name: { type: 'string', description: 'Name', 'x-found-in': 'body' },
+      },
+      required: ['id'],
+    },
+  }
+
+  it('sends If-Match as a header and leaves it out of the body', () => {
+    const result = build(def, parsed({ id: 'c1', 'If-Match': 'etag-1', name: 'n' }))
+    assert.deepEqual(result, {
+      method: 'DELETE',
+      path: '/api/v1/cloud-connected/clusters/c1',
+      headers: { 'If-Match': 'etag-1' },
+      body: { name: 'n' },
+    })
+  })
+
+  it('omits the header when If-Match is absent', () => {
+    const result = build(def, parsed({ id: 'c1' }))
+    assert.equal(result.headers, undefined)
+  })
+
+  it('rejects a header value that would split the header', () => {
+    assert.throws(
+      () => build(def, parsed({ id: 'c1', 'If-Match': 'etag\r\nAuthorization: ApiKey stolen' })),
+      { code: 'input_error' },
+    )
+  })
+
+  it('encodes an adversarial path param and does not treat it as a header', () => {
+    const result = build(def, parsed({ id: '../x?#', 'If-Match': 'ok' }))
+    assert.equal(result.path, '/api/v1/cloud-connected/clusters/..%2Fx%3F%23')
+    assert.deepEqual(result.headers, { 'If-Match': 'ok' })
+  })
+})
+
 describe('buildCloudRequestParams required path param handling (BUG C regression)', () => {
   it('throws naming the missing param instead of silently truncating the URL, for a real definition', async () => {
     const { loadCloudApis } = await import('../../src/cloud/apis.ts')
