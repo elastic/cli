@@ -975,6 +975,7 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     }
 
     if (allRaw['dryRun'] === true) return writeDryRun(allRaw)
+    if (config.intent?.confirmPrompt != null) process.stderr.write(`${config.intent.confirmPrompt}\n`)
     // await only when a prompt is possible so callers of the synchronous parse() still reach the handler in the same tick
     if ((config.intent?.destructive === true || config.intent?.requiresConfirmation === true) && allRaw['yes'] !== true) {
       await confirmDestructive(cmd, jsonFormat)

@@ -32,6 +32,8 @@ export interface CommandIntent {
   scope?: 'file' | 'directory' | 'global'
   requiresConfirmation?: boolean
   requiresAuth?: boolean
+  /** Printed on stderr before a destructive command runs. */
+  confirmPrompt?: string
 }
 
 /** Definition for a single CLI option (flag). */

@@ -20,6 +20,7 @@ import {
   readCredentialPolicyOptions,
 } from './credentials.ts'
 import type { HandlerResult, ParsedResult } from '../factory.ts'
+import type { CommandIntent } from '../factory-core.ts'
 import { YamlResponse } from '../lib/yaml-response.ts'
 
 /**
@@ -106,6 +107,16 @@ function checkDuplicates (defs: CloudApiDefinition[], namespace: string): void {
   }
 }
 
+const CLOUD_CONNECT_DISCONNECT_WARNING =
+  'Disconnecting permanently deletes AutoOps metrics for this cluster.'
+
+function leafIntent (def: CloudApiDefinition): CommandIntent {
+  if (def.method === 'DELETE' && def.path.startsWith('/api/v1/cloud-connected/clusters/')) {
+    return { destructive: def.destructive, confirmPrompt: CLOUD_CONNECT_DISCONNECT_WARNING }
+  }
+  return { destructive: def.destructive }
+}
+
 function buildFlatLeaf (def: CloudApiDefinition): OpaqueCommandHandle {
   const schema = buildCloudJsonSchema(def)
   return defineCommand({
@@ -114,7 +125,7 @@ function buildFlatLeaf (def: CloudApiDefinition): OpaqueCommandHandle {
     input: schema,
     readOnly: def.method === 'GET',
     handler: createCloudHandler(def),
-    intent: { destructive: def.destructive },
+    intent: leafIntent(def),
   })
 }
 
