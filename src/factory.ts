@@ -623,6 +623,7 @@ function enforceCommandPolicy (cmd: Command, policy: CommandPolicy | undefined, 
 /** Validates merged input with AJV and returns it with schema defaults applied; fails the invocation on errors. */
 async function validateAgainstSchema (
   cmd: Command, schema: Record<string, unknown>, schemaArgs: SchemaArgDefinition[], merged: MergedInput, jsonFormat: unknown,
+  config: CommandConfig,
 ): Promise<unknown> {
   const { validateWithJsonSchema, formatValidationErrors } = await import('./lib/ajv-validate.js')
 
@@ -646,6 +647,18 @@ async function validateAgainstSchema (
       }
     }
     validationSchema = { ...schema, properties: props }
+  }
+
+  // Only the root is closed; nested values keep their existing validation.
+  // Keys hidden by availability filtering are still sent by the builder, so they
+  // stay accepted (unvalidated, as before) rather than becoming unknown.
+  if (config.rejectUnknownKeys === true && validationSchema['additionalProperties'] === undefined) {
+    const props = { ...(validationSchema['properties'] as Record<string, unknown> | undefined) }
+    const fullProps = config.input?.['properties'] as Record<string, unknown> | undefined
+    for (const key of Object.keys(fullProps ?? {})) {
+      if (!(key in props)) props[key] = {}
+    }
+    validationSchema = { ...validationSchema, properties: props, additionalProperties: false }
   }
 
   // validateWithJsonSchema reads null as "no input" (an empty config file parses to null), so a JSON null
@@ -909,7 +922,11 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     cmd.option('--yes', 'confirm destructive action without prompting')
   }
 
-  configureHelpWithSchema(cmd, isJsonSchemaInput(effectiveInput) ? effectiveInput : undefined, config.target)
+  // Agents read `--help --json` to learn valid input, so it must show the closed root too.
+  const helpSchema = isJsonSchemaInput(effectiveInput) && config.rejectUnknownKeys === true && effectiveInput['additionalProperties'] === undefined
+    ? { ...effectiveInput, additionalProperties: false }
+    : isJsonSchemaInput(effectiveInput) ? effectiveInput : undefined
+  configureHelpWithSchema(cmd, helpSchema, config.target)
 
   Object.defineProperty(cmd, '_commandConfig', {
     value: { config, schemaArgs },
@@ -944,7 +961,7 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       // hatch): neutralizes false rejections when the shipped schema is stricter than the
       // target server (e.g. a new enum value or tightened type on a top-level scalar param).
       const input = allRaw['validate'] !== false
-        ? await validateAgainstSchema(cmd, effectiveInput, schemaArgs, merged, jsonFormat)
+        ? await validateAgainstSchema(cmd, effectiveInput, schemaArgs, merged, jsonFormat, config)
         : merged.input
       parsed.input = input as Record<string, unknown>
       if (Object.keys(merged.rawBodyValues).length > 0) {

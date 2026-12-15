@@ -537,8 +537,8 @@ describe('registerEsCommands - REST-style body (#360)', () => {
     input: jsonSchema({
       index: { type: 'string', 'x-found-in': 'path' },
       id: { type: 'string', 'x-found-in': 'path' },
-      document: { 'x-found-in': 'body' },
-    }, ['index', 'id']),
+      document: { 'x-found-in': 'body', 'x-body-root': true },
+    }, ['index', 'id', 'document']),
   }
 
   async function getErr(defs: EsApiDefinition[], stdinJson: string, argv: string[]): Promise<string> {
@@ -565,6 +565,22 @@ describe('registerEsCommands - REST-style body (#360)', () => {
   it('wrapped body passes validation unchanged', async () => {
     const err = await getErr([indexDef], JSON.stringify({ document: { name: 'test' } }), ['--index', 'my-index', '--id', '1', '--dry-run'])
     assert.ok(!err.includes('input validation failed'), `unexpected validation error: ${err}`)
+  })
+
+  it('an unknown top-level key is rejected instead of dropped (#801)', async () => {
+    const searchDef: EsApiDefinition = {
+      name: 'search',
+      description: 'Search',
+      method: 'POST',
+      path: '/{index}/_search',
+      input: jsonSchema({
+        index: { type: 'string', 'x-found-in': 'path' },
+        query: { type: 'object', 'x-found-in': 'body' },
+      }, ['index']),
+    }
+    const err = await getErr([searchDef], JSON.stringify({ aggs: {} }), ['--index', 'my-index', '--dry-run'])
+    assert.match(err, /input validation failed/)
+    assert.match(err, /'aggs'/)
   })
 })
 
