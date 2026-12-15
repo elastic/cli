@@ -62,6 +62,7 @@ ensure "search project" \
   cloud serverless projects search create \
   --name cli-functional-search \
   --region-id "$REGION" \
+  --optimized-for general_purpose \
   --yes
 
 ensure "observability project" \
