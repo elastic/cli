@@ -6,10 +6,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { kbApiManifest, loadKbApi, loadKbApisInFile } from '../../src/kb/apis.ts'
+import { kbNamespaceFile } from '../helpers/kb-manifest.ts'
 
 describe('loadKbApisInFile', () => {
   it('flattens post-alerting-rule-id\'s allOf body into top-level properties', async () => {
-    const defs = await loadKbApisInFile('post_alerting_rule_id')
+    const defs = await loadKbApisInFile(kbNamespaceFile('alerting', 'post-alerting-rule-id'))
     const create = defs.find((d) => d.namespace === 'alerting' && d.name === 'post-alerting-rule-id')
     assert.ok(create?.input != null)
 
@@ -26,7 +27,7 @@ describe('loadKbApisInFile', () => {
   })
 
   it('promotes an x-body-root object into top-level flag properties', async () => {
-    const defs = await loadKbApisInFile('post_actions_connector_id')
+    const defs = await loadKbApisInFile(kbNamespaceFile('connectors', 'post-actions-connector-id'))
     const create = defs.find((d) => d.name === 'post-actions-connector-id')
     assert.ok(create?.input != null)
 
@@ -45,7 +46,7 @@ describe('loadKbApisInFile', () => {
   })
 
   it('keeps the --body blob when a body sub-field collides with a top-level key', async () => {
-    const defs = await loadKbApisInFile('put_spaces_space_id')
+    const defs = await loadKbApisInFile(kbNamespaceFile('spaces', 'put-spaces-space-id'))
     const put = defs.find((d) => d.name === 'put-spaces-space-id')
     assert.ok(put?.input != null)
 
@@ -55,12 +56,12 @@ describe('loadKbApisInFile', () => {
   })
 
   it('loads a namespace file whose stem contains a dot', async () => {
-    const defs = await loadKbApisInFile('get_agent_builder_a2a_agentid.json')
+    const defs = await loadKbApisInFile(kbNamespaceFile('agent-builder', 'get-agent-builder-a2a-agentid-json'))
     assert.ok(defs.length > 0)
   })
 
   it('leaves no unresolved sidecar $refs in nested input schemas', async () => {
-    const defs = await loadKbApisInFile('post_actions_connector_id')
+    const defs = await loadKbApisInFile(kbNamespaceFile('connectors', 'post-actions-connector-id'))
     const create = defs.find((d) => d.name === 'post-actions-connector-id')
     assert.ok(create?.input != null)
 
@@ -80,8 +81,8 @@ describe('loadKbApisInFile', () => {
 
   it('returns the cached promise on a repeated call for the same namespace file', async () => {
     const [first, second] = await Promise.all([
-      loadKbApisInFile('post_actions_connector_id'),
-      loadKbApisInFile('post_actions_connector_id'),
+      loadKbApisInFile(kbNamespaceFile('connectors', 'post-actions-connector-id')),
+      loadKbApisInFile(kbNamespaceFile('connectors', 'post-actions-connector-id')),
     ])
     assert.equal(first, second)
     assert.ok(first.length > 0)

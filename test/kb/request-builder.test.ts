@@ -9,6 +9,7 @@ import { buildKibanaRequestParams } from '../../src/kb/request-builder.ts'
 import type { KbApiDefinition } from '../../src/kb/types.ts'
 import type { ParsedResult } from '../../src/factory.ts'
 import { extractSchemaArgs } from '../../src/lib/json-schema-args.ts'
+import { kbNamespaceFile } from '../helpers/kb-manifest.ts'
 
 function build (def: KbApiDefinition, p: ParsedResult) {
   return buildKibanaRequestParams(def, p, extractSchemaArgs(def.input))
@@ -57,7 +58,7 @@ describe('buildKibanaRequestParams', () => {
 
   it('sends every body field as multipart for a real multipart definition', async () => {
     const { loadKbApisInFile } = await import('../../src/kb/apis.ts')
-    const defs = await loadKbApisInFile('post_saved_objects_resolve_import_errors')
+    const defs = await loadKbApisInFile(kbNamespaceFile('saved-objects', 'post-saved-objects-resolve-import-errors'))
     const def = defs.find((d) => d.name === 'post-saved-objects-resolve-import-errors')
     assert.ok(def != null, 'expected post-saved-objects-resolve-import-errors to exist')
     const result = build(def, parsed({
@@ -72,7 +73,7 @@ describe('buildKibanaRequestParams', () => {
 
   it('sends streams content import as multipart not JSON', async () => {
     const { loadKbApisInFile } = await import('../../src/kb/apis.ts')
-    const defs = await loadKbApisInFile('post_streams_name_content_import')
+    const defs = await loadKbApisInFile(kbNamespaceFile('streams', 'post-streams-name-content-import'))
     const def = defs.find((d) => d.name === 'post-streams-name-content-import')
     assert.ok(def != null, 'expected post-streams-name-content-import to exist')
     const result = build(def, parsed({
