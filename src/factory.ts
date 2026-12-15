@@ -976,14 +976,14 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     }
 
     if (allRaw['dryRun'] === true) return writeDryRun(allRaw)
-    const confirmPrompt = config.intent?.confirmPrompt
+    const warning = config.intent?.warning
     const tty = isTTYFn()
     // --json errors are one JSON object on stderr. A plain warning line in front of that
     // breaks callers that parse the whole stream.
-    if (confirmPrompt != null && (jsonFormat !== true || tty)) process.stderr.write(`${confirmPrompt}\n`)
+    if (warning != null && (jsonFormat !== true || tty)) process.stderr.write(`${warning}\n`)
     // await only when a prompt is possible so callers of the synchronous parse() still reach the handler in the same tick
     if ((config.intent?.destructive === true || config.intent?.requiresConfirmation === true) && allRaw['yes'] !== true) {
-      await confirmDestructive(cmd, jsonFormat, jsonFormat === true ? confirmPrompt : undefined)
+      await confirmDestructive(cmd, jsonFormat, jsonFormat === true ? warning : undefined)
     }
     const handlerResult = await config.handler(parsed)
     await renderResult(cmd, config, handlerResult, parsed, allRaw)

@@ -32,8 +32,11 @@ export interface CommandIntent {
   scope?: 'file' | 'directory' | 'global'
   requiresConfirmation?: boolean
   requiresAuth?: boolean
-  /** Printed on stderr before a destructive command runs. */
-  confirmPrompt?: string
+  /**
+   * Printed on stderr before the command runs.
+   * Omitted for `--dry-run`, and for a non-TTY `--json` error, which includes this text.
+   */
+  warning?: string
 }
 
 /** Definition for a single CLI option (flag). */

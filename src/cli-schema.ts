@@ -341,8 +341,8 @@ function buildCommandParams (cmd: OpaqueCommandHandle): CliParameter[] {
  */
 function mergeIntent (commandIntent: CommandIntent | undefined, requiresAuth: boolean): CommandIntent {
   const intent = { ...(commandIntent ?? {}) }
-  // confirmPrompt is CLI-only stderr text. The schema Intent object rejects unknown fields.
-  delete intent.confirmPrompt
+  // warning is CLI-only stderr text. The schema Intent object rejects unknown fields.
+  delete intent.warning
   if (intent.requiresAuth !== undefined) {
     return intent
   }

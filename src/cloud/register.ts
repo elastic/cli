@@ -112,7 +112,7 @@ const CLOUD_CONNECT_DISCONNECT_WARNING =
 
 function leafIntent (def: CloudApiDefinition): CommandIntent {
   if (def.method === 'DELETE' && def.path.startsWith('/api/v1/cloud-connected/clusters/')) {
-    return { destructive: def.destructive, confirmPrompt: CLOUD_CONNECT_DISCONNECT_WARNING }
+    return { destructive: def.destructive, warning: CLOUD_CONNECT_DISCONNECT_WARNING }
   }
   return { destructive: def.destructive }
 }

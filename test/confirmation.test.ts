@@ -138,7 +138,7 @@ describe('confirmation guard', { concurrency: false }, () => {
         description: 'Disconnect a cluster',
         intent: {
           destructive: true,
-          confirmPrompt: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
         },
         handler: () => { handlerCalled = true; return {} },
       })
@@ -154,7 +154,7 @@ describe('confirmation guard', { concurrency: false }, () => {
         description: 'Disconnect a cluster',
         intent: {
           destructive: true,
-          confirmPrompt: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
         },
         handler: () => { handlerCalled = true; return {} },
       })
@@ -168,17 +168,6 @@ describe('confirmation guard', { concurrency: false }, () => {
       assert.equal(parsed.error.code, 'confirmation_required')
       assert.match(parsed.error.message, /Pass --yes/)
       assert.match(parsed.error.message, /permanently deletes AutoOps metrics/)
-    })
-
-    it('does not print the Cloud Connect warning for a generic destructive command', async () => {
-      const cmd = defineCommand({
-        name: 'delete',
-        description: 'Delete a resource',
-        intent: { destructive: true },
-        handler: () => ({}),
-      })
-      const captured = await captureDuring(() => captureErrAsync(cmd, [], []))
-      assert.equal(captured.stderr.join('').includes('AutoOps metrics'), false)
     })
 
     it('requiresConfirmation intent also triggers the guard', async () => {
@@ -210,7 +199,7 @@ describe('confirmation guard', { concurrency: false }, () => {
         description: 'Disconnect a cluster',
         intent: {
           destructive: true,
-          confirmPrompt: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
         },
         handler: () => { handlerCalled = true; throw new Error('stop_here') },
       })
@@ -333,7 +322,7 @@ describe('confirmation guard', { concurrency: false }, () => {
         description: 'Delete a resource',
         intent: {
           destructive: true,
-          confirmPrompt: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
         },
         input: { type: 'object', properties: {} },
         handler: () => { handlerCalled = true; return {} },

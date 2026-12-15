@@ -46,11 +46,11 @@ describe('registerCloudCommands', () => {
       assert.ok(clusters.commands.map((c) => c.name()).includes('list-clusters'))
       const del = clusters.commands.find((c) => c.name() === 'delete-cluster')!
       assert.ok(del.options.map((o) => o.long).includes('--if-match'))
-      const delIntent = (del as unknown as { _commandConfig?: { config: { intent?: { confirmPrompt?: string } } } })._commandConfig?.config.intent
-      assert.match(delIntent?.confirmPrompt ?? '', /permanently deletes AutoOps metrics/)
+      const delIntent = (del as unknown as { _commandConfig?: { config: { intent?: { warning?: string } } } })._commandConfig?.config.intent
+      assert.match(delIntent?.warning ?? '', /permanently deletes AutoOps metrics/)
       const list = clusters.commands.find((c) => c.name() === 'list-clusters')!
-      const listPrompt = (list as unknown as { _commandConfig?: { config: { intent?: { confirmPrompt?: string } } } })._commandConfig?.config.intent?.confirmPrompt
-      assert.equal(listPrompt, undefined)
+      const listWarning = (list as unknown as { _commandConfig?: { config: { intent?: { warning?: string } } } })._commandConfig?.config.intent?.warning
+      assert.equal(listWarning, undefined)
       const orgs = group.commands.find((c) => c.name() === 'orgs')!
       assert.ok(!orgs.commands.map((c) => c.name()).includes('accept-terms-and-conditions'))
       const connectedOrgs = connected.commands.find((c) => c.name() === 'organizations')!
