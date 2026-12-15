@@ -37,20 +37,11 @@ export const MULTIPART_ENDPOINTS = new Set([
 ])
 
 /**
- * OAS still documents these at `/internal`; Kibana 9.5+ registers `/api`.
- * Keyed by `"<namespace> <name>"`. Delete an entry when `@elastic/schemas`
- * publishes the public path.
- */
-export const PATH_OVERRIDES = new Map([
-  ['slo get-definitions-op', '/s/{spaceId}/api/observability/slos/_definitions'],
-])
-
-/**
  * Builds a `KibanaRequestParams` from an API definition and parsed CLI input.
  *
  * Routing is derived from each arg's `foundIn` (`x-found-in`):
  * - `"path"` -> interpolated into URL path
- * - `"query"` -> sent as querystring; arrays as JSON (see `routeQuery`)
+ * - `"query"` -> sent as querystring; arrays as JSON or repeated keys (see `serializeQueryValue`)
  * - `"body"` (or absent) -> collected into request body
  *
  * @param def - the API definition describing the Kibana endpoint
@@ -66,9 +57,9 @@ export function buildKibanaRequestParams (
   const input = (parsed.input ?? {}) as Record<string, unknown>
 
   requirePathParams(schemaArgs, input)
-  const path = interpolatePath(PATH_OVERRIDES.get(`${def.namespace} ${def.name}`) ?? def.path, input, encodePathParam)
+  const path = interpolatePath(def.path, input, encodePathParam)
   const querystring = Object.fromEntries(
-    Object.entries(routeQuery(schemaArgs, input)).map(([key, value]) => [key, Array.isArray(value) ? JSON.stringify(value) : String(value)])
+    Object.entries(routeQuery(schemaArgs, input)).map(([key, value]) => [key, serializeQueryValue(value, schemaArgs.find((a) => a.schemaKey === key))])
   )
 
   const params: KibanaRequestParams = { method: def.method, path }
@@ -100,6 +91,16 @@ export function buildKibanaRequestParams (
   }
 
   return params
+}
+
+/**
+ * Strict `type: array` query params (Fleet `agentsIds`, cases `ids`) need the JSON form `q=["a"]`.
+ * Params that also accept a single value (cases `tags`) need repeated keys `q=a&q=b`: Kibana reads
+ * a JSON string there as one literal value. Strings are sent as is.
+ */
+function serializeQueryValue (value: unknown, arg: SchemaArgDefinition | undefined): string | string[] {
+  if (!Array.isArray(value)) return String(value)
+  return arg?.acceptsArrayForm === true ? value.map(String) : JSON.stringify(value)
 }
 
 /**

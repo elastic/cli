@@ -105,7 +105,8 @@ Adding new third-party dependencies is **strongly discouraged** to minimize supp
 2. **Write tests**: All changes should have corresponding unit tests
 3. **Test locally**: Run `npm test` and verify everything passes
 4. **Check linting**: Fix any lint errors with `npm run test:lint -- --fix`
-5. **Review your code**: Would you understand it in 6 months? Can it be simpler?
+5. **Fix at the source**: Bad upstream schema data belongs in the spec or [`elastic/schemas-js`](https://github.com/elastic/schemas-js), not here; link the upstream issue in your PR
+6. **Review your code**: Would you understand it in 6 months? Can it be simpler?
 
 ## Submitting a PR
 

@@ -17,6 +17,7 @@ Elastic CLI. TypeScript. Commands live under `src/` (`es`, `kb`, `cloud`, `facto
 - Do not edit `.github/workflows/`
 - After `package.json` changes, run `node scripts/generate-notice.mjs`
 - After command or flag changes, run `npm run build:schema` and commit `docs/cli/schema.json`
+- Do not fix defects in upstream schema data here (names, `operationId`s, descriptions, types, `x-` annotations). Comment with the owning repo (Kibana OAS, Elasticsearch spec, Cloud spec, `elastic/schemas-js`) and stop. See "Fix at the source" in AGENTS.md
 
 ## Search hints
 

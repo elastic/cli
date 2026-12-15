@@ -206,8 +206,18 @@ jobs:
           echo "apply=0" >> "$GITHUB_OUTPUT"
           echo "rerun=0" >> "$GITHUB_OUTPUT"
           COMMENT_TAG='<!-- ci-repair-loop -->'
+          RERUN_TAG='<!-- ci-rerun -->'
+          gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
+            --jq '.[] | .body // empty' > /tmp/all-comments.txt || true
+          ALREADY_RERAN=0
+          if grep -Fq "$RERUN_TAG" /tmp/all-comments.txt; then
+            ALREADY_RERAN=1
+          fi
           upsert_sticky() {
             local body="$1"
+            if [ "$ALREADY_RERAN" = "1" ] && ! printf '%s\n' "$body" | grep -Fq "$RERUN_TAG"; then
+              body=$(printf '%s\n\n%s' "$body" "$RERUN_TAG")
+            fi
             EXISTING=$(gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
               --jq ".[] | select((.user.login == \"github-actions[bot]\") and (.body | startswith(\"${COMMENT_TAG}\"))) | .id" \
               | head -n 1 || true)
@@ -340,9 +350,7 @@ jobs:
             echo "No apply or rerun"
             exit 0
           fi
-          gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
-            --jq '.[] | .body // empty' > /tmp/all-comments.txt || true
-          if grep -q '<!-- ci-rerun -->' /tmp/all-comments.txt; then
+          if [ "$ALREADY_RERAN" = "1" ]; then
             echo "Already reran once"
             exit 0
           fi
@@ -415,16 +423,23 @@ jobs:
           set -euo pipefail
           COMMENT_TAG='<!-- ci-repair-loop -->'
           RERUN_TAG='<!-- ci-rerun -->'
+          EXISTING=$(gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
+            --jq ".[] | select((.user.login == \"github-actions[bot]\") and (.body | startswith(\"${COMMENT_TAG}\"))) | .id" \
+            | head -n 1 || true)
+          CURRENT=""
+          if [ -n "$EXISTING" ]; then
+            CURRENT=$(gh api "repos/${GH_REPO}/issues/comments/${EXISTING}" --jq '.body // empty')
+            if printf '%s\n' "$CURRENT" | grep -Fq "$RERUN_TAG"; then
+              echo "Already reran once"
+              exit 0
+            fi
+          fi
           if gh api -X POST "repos/${GH_REPO}/actions/runs/${RUN_ID}/rerun-failed-jobs"; then
             LINE='Resolution: reran the failed CI jobs.'
           else
             LINE='Resolution: CI rerun failed.'
           fi
-          EXISTING=$(gh api --paginate "repos/${GH_REPO}/issues/${PR}/comments" \
-            --jq ".[] | select((.user.login == \"github-actions[bot]\") and (.body | startswith(\"${COMMENT_TAG}\"))) | .id" \
-            | head -n 1 || true)
           if [ -n "$EXISTING" ]; then
-            CURRENT=$(gh api "repos/${GH_REPO}/issues/comments/${EXISTING}" --jq '.body // empty')
             gh api -X PATCH "repos/${GH_REPO}/issues/comments/${EXISTING}" \
               -f body="$(printf '%s\n' "$CURRENT" "" "$RERUN_TAG" "$LINE")"
           else

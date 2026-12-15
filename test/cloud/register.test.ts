@@ -25,6 +25,17 @@ describe('registerCloudCommands', () => {
       assert.ok(subcommands.includes('billing'), 'billing-costs-analysis promoted to billing')
       assert.ok(subcommands.includes('hosted'),     'should have "hosted" subgroup')
       assert.ok(subcommands.includes('serverless'), 'should have "serverless" subgroup')
+      assert.ok(subcommands.includes('monitoring'), 'should have "monitoring" subgroup')
+    })
+
+    it('registers AutoOps insights under monitoring with upstream command names', async () => {
+      const group = await registerCloudCommands()
+      const insights = group.commands.find((c) => c.name() === 'monitoring')!
+        .commands.find((c) => c.name() === 'insights')!
+      assert.deepEqual(insights.commands.map((c) => c.name()).sort(), ['get-insight-by-id', 'search-insights'])
+      const flags = insights.commands.find((c) => c.name() === 'search-insights')!.options.map((o) => o.long)
+      assert.ok(flags.includes('--resource-type') && flags.includes('--resource-id'))
+      assert.ok(!flags.includes('--region'), 'monitoring commands must not expose --region')
     })
 
     it('does not expose hosted or serverless namespaces at the top level', async () => {
