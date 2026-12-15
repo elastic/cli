@@ -37,8 +37,8 @@ const defaultDeps: CloudHandlerDeps = { getCloudClient, buildCloudRequestParams 
  * 1. Calls `getCloudClient()` to obtain the cached client (throws `missing_config`
  *    if no Cloud service is configured).
  * 2. Calls `buildCloudRequestParams(def, parsed, schemaArgs)` to assemble the request.
- * 3. Calls `client.request(params)` and returns the JSON response. Cloud Connect
- *    get-cluster also returns the response ETag on that object.
+ * 3. Calls `client.request(params)` and returns the JSON response. A Cloud Connect
+ *    response that includes an ETag header also returns that value on the object.
  * 4. Catches errors and returns structured `missing_config` or `cloud_api_error` payloads.
  */
 export function createCloudHandler(
@@ -63,8 +63,8 @@ export function createCloudHandler(
     }
 
     try {
-      const body = isCloudConnectClusterGet(def)
-        ? await readCluster(client, params)
+      const body = isCloudConnect(def)
+        ? await readCloudConnect(client, params)
         : await client.request(params)
 
       if (parsed.options.wait === true && isCreateProjectCommand(def.name)) {
@@ -165,18 +165,16 @@ function isEmptyListBody (body: unknown): boolean {
   return false
 }
 
-function isCloudConnectClusterGet (def: CloudApiDefinition): boolean {
-  return def.method === 'GET'
-    && def.name === 'get-cluster'
-    && def.path.startsWith('/api/v1/cloud-connected/clusters/')
+function isCloudConnect (def: CloudApiDefinition): boolean {
+  return def.path.startsWith('/api/v1/cloud-connected/')
 }
 
 function isPlainRecord (body: unknown): body is Record<string, unknown> {
   return body != null && typeof body === 'object' && Object.getPrototypeOf(body) === Object.prototype
 }
 
-/** Cloud Connect get-cluster is the only command whose JSON includes the response ETag. */
-async function readCluster (client: CloudClient, params: CloudRequestParams): Promise<unknown> {
+/** Adds the response ETag when the server sent one. */
+async function readCloudConnect (client: CloudClient, params: CloudRequestParams): Promise<unknown> {
   const { body, etag } = await client.requestWithMeta(params)
   if (etag == null || !isPlainRecord(body)) return body
   return { ...body, etag }

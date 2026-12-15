@@ -48,6 +48,7 @@ function failingClient(err: Error): CloudClient {
   return {
     baseUrl: 'https://api.elastic-cloud.com',
     request: async () => { throw err },
+    requestWithMeta: async () => { throw err },
     _testSetFetch: () => {},
   } as unknown as CloudClient
 }
@@ -201,24 +202,30 @@ describe('createCloudHandler', () => {
     assert.equal(result.error.message, 'precondition failed')
   })
 
-  it('adds the response ETag only on Cloud Connect get-cluster', async () => {
-    const handler = createCloudHandler({
-      name: 'get-cluster',
-      namespace: 'clusters',
-      description: 'Get a cluster',
-      method: 'GET',
-      path: '/api/v1/cloud-connected/clusters/{id}',
-    }, {
-      getCloudClient: () => ({
-        baseUrl: 'https://api.elastic-cloud.com',
-        request: async () => { throw new Error('get-cluster must use requestWithMeta') },
-        requestWithMeta: async () => ({ body: { id: 'c1', name: 'prod' }, etag: '"abc"' }),
-        _testSetFetch: () => {},
-      } as unknown as CloudClient),
-      buildCloudRequestParams: () => ({ method: 'GET', path: '/api/v1/cloud-connected/clusters/c1' }),
-    })
-    const result = await handler(parsed())
-    assert.deepEqual(result, { id: 'c1', name: 'prod', etag: '"abc"' })
+  it('adds the response ETag for Cloud Connect commands without keying on the command name', async () => {
+    for (const spec of [
+      { name: 'fetch-cluster', method: 'GET' as const },
+      { name: 'patch-cluster', method: 'PATCH' as const },
+      { name: 'rotate-cluster-api-key', method: 'POST' as const },
+    ]) {
+      const handler = createCloudHandler({
+        name: spec.name,
+        namespace: 'clusters',
+        description: 'Cloud Connect',
+        method: spec.method,
+        path: '/api/v1/cloud-connected/clusters/{id}',
+      }, {
+        getCloudClient: () => ({
+          baseUrl: 'https://api.elastic-cloud.com',
+          request: async () => { throw new Error('cloud connect must use requestWithMeta') },
+          requestWithMeta: async () => ({ body: { id: 'c1', name: 'prod' }, etag: '"abc"' }),
+          _testSetFetch: () => {},
+        } as unknown as CloudClient),
+        buildCloudRequestParams: () => ({ method: spec.method, path: '/api/v1/cloud-connected/clusters/c1' }),
+      })
+      const result = await handler(parsed())
+      assert.deepEqual(result, { id: 'c1', name: 'prod', etag: '"abc"' })
+    }
   })
 
   it('leaves other Cloud command bodies unchanged when an ETag is available', async () => {
