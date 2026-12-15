@@ -105,16 +105,10 @@ async function captureJsonError (handle: OpaqueCommandHandle, argv: string[]): P
   prog.addCommand(handle)
   prog.exitOverride()
   handle.exitOverride()
-  let err = ''
-  const orig = process.stderr.write.bind(process.stderr)
-  process.stderr.write = (chunk: unknown) => { if (typeof chunk === 'string') err += chunk; return true }
-  try {
-    await prog.parseAsync(['--json', handle.name(), ...argv], { from: 'user' })
-  } catch {
+  const { stderr } = await captureDuring(() => prog.parseAsync(['--json', handle.name(), ...argv], { from: 'user' }).catch(() => {
     // emitError throws after writing the JSON error to stderr
-  } finally {
-    process.stderr.write = orig
-  }
+  }))
+  const err = stderr.join('')
   return (JSON.parse(err) as { error: { code: string, issues: Array<{ code: string, message: string }> } }).error
 }
 
@@ -128,22 +122,20 @@ describe('stack es search -- unknown top-level body keys are rejected (#801)', (
     Object.defineProperty(process.stdin, 'isTTY', { value: origIsTTY, configurable: true, writable: true })
   })
 
-  for (const key of ['qeury']) {
-    it(`rejects top-level "${key}" with input_validation_failed naming the key`, async () => {
-      const restore = _testSetStdinReader(() => JSON.stringify({ index: 'i', size: 0, [key]: { x: {} } }))
-      try {
-        const cmd = await searchCommand()
-        const error = await captureJsonError(cmd, ['--dry-run'])
-        assert.equal(error.code, 'input_validation_failed')
-        assert.ok(
-          error.issues.some((i) => i.code === 'additionalProperties' && i.message.includes(`'${key}'`)),
-          `expected an additionalProperties issue naming ${key}, got ${JSON.stringify(error.issues)}`
-        )
-      } finally {
-        restore()
-      }
-    })
-  }
+  it('rejects a misspelled top-level key with input_validation_failed naming it', async () => {
+    const restore = _testSetStdinReader(() => JSON.stringify({ index: 'i', size: 0, qeury: { x: {} } }))
+    try {
+      const cmd = await searchCommand()
+      const error = await captureJsonError(cmd, ['--dry-run'])
+      assert.equal(error.code, 'input_validation_failed')
+      assert.ok(
+        error.issues.some((i) => i.code === 'additionalProperties' && i.message.includes("'qeury'")),
+        `expected an additionalProperties issue naming qeury, got ${JSON.stringify(error.issues)}`
+      )
+    } finally {
+      restore()
+    }
+  })
 
   it('accepts top-level "aggregations" with nested "aggs" sub-aggregations', async () => {
     const body = {
