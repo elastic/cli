@@ -4,6 +4,21 @@
 
 Process exit stays 1. Codes 2-5 are reserved and not emitted. `--json` config-load failures use `missing_config` or `config_invalid`. HTTP 401 is `auth_required`, 404 is `not_found`. See `elastic help exit-codes`. Relates to #634.
 
+## [0.9.0](https://github.com/elastic/cli/compare/v0.8.0...v0.9.0) (2026-12-15)
+
+
+### Features
+
+* Add cloud connected commands ([#863](https://github.com/elastic/cli/issues/863)) ([481d08c](https://github.com/elastic/cli/commit/481d08c1cb69a3881715f7edec0a09b48b490889))
+* **config:** Infer counterpart Kibana/Elasticsearch URL on context add ([#852](https://github.com/elastic/cli/issues/852)) ([4110950](https://github.com/elastic/cli/commit/4110950e6d94535b58d41ebbdb4472c0356a7844))
+* **docs:** Add elastic docs api commands ([#825](https://github.com/elastic/cli/issues/825)) ([55cd58e](https://github.com/elastic/cli/commit/55cd58e4418f8e3a7facc52c41514a61428cc3d8))
+
+
+### Bug Fixes
+
+* **es:** Reject unknown top-level body keys instead of dropping them ([#862](https://github.com/elastic/cli/issues/862)) ([a2b37ef](https://github.com/elastic/cli/commit/a2b37ef749a698de38b8bcb55d20e4997894374e))
+* Send value-or-list query params as repeated keys in Kibana commands ([#854](https://github.com/elastic/cli/issues/854)) ([d9c6dca](https://github.com/elastic/cli/commit/d9c6dcaf42493f43f9aa4c1c49e325083ffb6b81))
+
 ## [0.8.0](https://github.com/elastic/cli/compare/v0.7.0...v0.8.0) (2026-12-07)
 
 
