@@ -103,14 +103,15 @@ const DEFINITION_PROBES = [
     9.5,
   ],
   [
-    // post_alerting_rule_id (create rule) is a single-file KB endpoint with a
+    // alerting.post_alerting_rule_id (create rule) is a single-file KB endpoint with a
     // per-rule-type union body (allOf/oneOf composition flattened by
     // flattenComposition in src/kb/apis.ts) -- the heaviest single KB definition.
     // Unlike ES, every KB namespaceFile holds exactly one definition, so there's
     // no "large namespace" grouping multiple endpoints to pick instead.
     // Baseline re-recorded after @elastic/schemas 0.9.1 widened this rule's union body.
-    "dist/kb/apis.js loadKbApisInFile('post_alerting_rule_id')",
-    "m.loadKbApisInFile('post_alerting_rule_id')",
+    // @elastic/schemas 0.15.0 names the file alerting.post_alerting_rule_id.
+    "dist/kb/apis.js loadKbApisInFile('alerting.post_alerting_rule_id')",
+    "m.loadKbApisInFile('alerting.post_alerting_rule_id')",
     "./dist/kb/apis.js",
     7.7,
   ],
