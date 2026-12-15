@@ -48,5 +48,7 @@ describe('generateSchemaLoaders', () => {
     const src = await readFile(out, 'utf8')
     assert.match(src, /"@elastic\/schemas\/auto-ops\/tools\/apis\/[\w.-]+\.js"/)
     assert.match(src, /"@elastic\/schemas\/auto-ops\/json\/[\w.-]+\.json"/)
+    assert.match(src, /"@elastic\/schemas\/cloud-connect\/tools\/apis\/clusters\.listClusters\.js"/)
+    assert.match(src, /"@elastic\/schemas\/cloud-connect\/json\/clusters\.delete-cluster\.request\.json"/)
   })
 })

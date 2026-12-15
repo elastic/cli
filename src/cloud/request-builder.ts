@@ -8,7 +8,7 @@ import type { CloudRequestParams } from '../lib/cloud-client.ts'
 import type { ParsedResult } from '../factory.ts'
 import type { SchemaArgDefinition } from '../lib/json-schema-args.ts'
 import { encodePathParam } from '../lib/path-encoding.ts'
-import { interpolatePath, requirePathParams, routeBody, routeQuery } from '../lib/request-routing.ts'
+import { interpolatePath, requirePathParams, routeBody, routeHeaders, routeQuery } from '../lib/request-routing.ts'
 
 /**
  * Builds a `CloudRequestParams` object from an API definition and parsed CLI input.
@@ -17,6 +17,7 @@ import { interpolatePath, requirePathParams, routeBody, routeQuery } from '../li
  * single flat object. Each arg's `foundIn` (`x-found-in`) routes its key:
  * - `"path"` → interpolated into the URL path
  * - `"query"` → added to the querystring
+ * - `"header"` → sent as an HTTP header, using the schema key as the header name
  * - `"body"` or absent → included in the request body
  *
  * When the schema has no body args, POST/PUT/PATCH commands treat all non-path/
@@ -36,12 +37,26 @@ export function buildCloudRequestParams (
   const querystring = Object.fromEntries(
     Object.entries(routeQuery(schemaArgs, input)).map(([key, value]) => [key, String(value)])
   )
+  const headers = headerValues(routeHeaders(schemaArgs, input))
   const body = collectBody(def.method, schemaArgs, input)
 
   const params: CloudRequestParams = { method: def.method, path }
   if (Object.keys(querystring).length > 0) params.querystring = querystring
+  if (Object.keys(headers).length > 0) params.headers = headers
   if (body !== undefined) params.body = body
   return params
+}
+
+function headerValues (raw: Record<string, unknown>): Record<string, string> {
+  const headers: Record<string, string> = {}
+  for (const [name, value] of Object.entries(raw)) {
+    const text = String(value)
+    if (/[\r\n]/.test(text)) {
+      throw Object.assign(new Error(`invalid header value for "${name}"`), { code: 'input_error' })
+    }
+    headers[name] = text
+  }
+  return headers
 }
 
 const BODY_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH'])

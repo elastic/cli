@@ -107,6 +107,105 @@ describe('getCloudClient', () => {
     })
   })
 
+  it('sends If-Match and keeps Authorization on a 412', async () => {
+    setResolvedConfig({ context: { cloud: { url: 'https://api.elastic-cloud.com', auth: { api_key: 'secret-key' } } } })
+    const client = getCloudClient()
+    let captured: RequestInit = {}
+    client._testSetFetch(((url: string, init: RequestInit) => {
+      captured = init
+      return Promise.resolve(new Response('mismatch', { status: 412 }))
+    }) as typeof fetch)
+
+    await assert.rejects(
+      client.request({
+        method: 'DELETE',
+        path: '/api/v1/cloud-connected/clusters/c1',
+        headers: { 'If-Match': 'etag-1', Authorization: 'ApiKey stolen' },
+      }),
+      (err: unknown) => {
+        assert.ok(err instanceof HttpResponseError)
+        assert.equal(err.statusCode, 412)
+        assert.equal(err.message, 'ETag mismatch, GET again')
+        return true
+      },
+    )
+    const headers = captured.headers as Record<string, string>
+    assert.equal(headers['If-Match'], 'etag-1')
+    assert.equal(headers['Authorization'], 'ApiKey secret-key')
+    assert.equal(captured.redirect, 'error')
+  })
+
+  it('returns the body from request and the ETag from requestWithMeta', async () => {
+    setResolvedConfig({ context: { cloud: { url: 'https://api.elastic-cloud.com', auth: { api_key: 'k' } } } })
+    const client = getCloudClient()
+    let captured: RequestInit = {}
+    const etag = '"' + '../x?#' + '"'
+    client._testSetFetch(((url: string, init: RequestInit) => {
+      captured = init
+      return Promise.resolve(new Response(JSON.stringify({ id: 'c1' }), {
+        status: 200,
+        headers: { etag, 'content-type': 'application/json' },
+      }))
+    }) as typeof fetch)
+
+    const body = await client.request({ method: 'GET', path: '/api/v1/cloud-connected/clusters/c1' })
+    assert.deepEqual(body, { id: 'c1' })
+    const meta = await client.requestWithMeta({ method: 'GET', path: '/api/v1/cloud-connected/clusters/c1' })
+    assert.deepEqual(meta, { body: { id: 'c1' }, etag })
+    assert.equal(captured.redirect, 'error')
+  })
+
+  it('omits etag when the response has no ETag header', async () => {
+    setResolvedConfig({ context: { cloud: { url: 'https://api.elastic-cloud.com', auth: { api_key: 'k' } } } })
+    const client = getCloudClient()
+    client._testSetFetch((() => Promise.resolve(new Response('{}', { status: 200 }))) as typeof fetch)
+    const meta = await client.requestWithMeta({ method: 'GET', path: '/api/v1/deployments' })
+    assert.deepEqual(meta, { body: {} })
+  })
+
+  it('treats any If-Match casing as the etag mismatch, and ignores a lookalike header', async () => {
+    setResolvedConfig({ context: { cloud: { url: 'https://api.elastic-cloud.com', auth: { api_key: 'k' } } } })
+    const client = getCloudClient()
+    for (const name of ['if-match', 'IF-MATCH', 'If-Match']) {
+      client._testSetFetch((() => Promise.resolve(new Response('mismatch', { status: 412 }))) as typeof fetch)
+      await assert.rejects(
+        client.request({ method: 'DELETE', path: '/api/v1/cloud-connected/clusters/c1', headers: { [name]: 'etag-1' } }),
+        (err: unknown) => {
+          assert.ok(err instanceof HttpResponseError)
+          assert.equal(err.message, 'ETag mismatch, GET again')
+          return true
+        },
+      )
+    }
+    client._testSetFetch((() => Promise.resolve(new Response('nope', { status: 412 }))) as typeof fetch)
+    await assert.rejects(
+      client.request({
+        method: 'DELETE',
+        path: '/api/v1/cloud-connected/clusters/c1',
+        headers: { 'If-Match-Extra': 'etag-1', 'x-if-match': 'etag-1' },
+      }),
+      (err: unknown) => {
+        assert.ok(err instanceof HttpResponseError)
+        assert.equal(err.message, 'Cloud API error 412: nope')
+        return true
+      },
+    )
+  })
+
+  it('leaves a 412 that did not send If-Match as a Cloud API error', async () => {
+    setResolvedConfig({ context: { cloud: { url: 'https://api.elastic-cloud.com', auth: { api_key: 'k' } } } })
+    const client = getCloudClient()
+    client._testSetFetch((() => Promise.resolve(new Response('nope', { status: 412 }))) as typeof fetch)
+    await assert.rejects(
+      client.request({ method: 'POST', path: '/api/v1/deployments' }),
+      (err: unknown) => {
+        assert.ok(err instanceof HttpResponseError)
+        assert.equal(err.message, 'Cloud API error 412: nope')
+        return true
+      },
+    )
+  })
+
   it('sends ApiKey authorization header', async () => {
     setResolvedConfig({ context: { cloud: { url: 'https://api.elastic-cloud.com', auth: { api_key: 'secret-key' } } } })
     const client = getCloudClient()

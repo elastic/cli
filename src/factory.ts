@@ -701,12 +701,13 @@ function writeDryRun (allRaw: OptionValues): void {
 }
 
 /** Prompts for confirmation of a destructive command run without `--yes`; fails the invocation unless confirmed. */
-async function confirmDestructive (cmd: Command, jsonFormat: unknown): Promise<void> {
+async function confirmDestructive (cmd: Command, jsonFormat: unknown, warning?: string): Promise<void> {
   const tty = isTTYFn()
   if (!tty || !(await promptConfirm())) {
+    const base = tty ? 'Aborted.' : 'Pass --yes to confirm this destructive action.'
     emitError(cmd, jsonFormat, {
       code: 'confirmation_required',
-      message: tty ? 'Aborted.' : 'Pass --yes to confirm this destructive action.',
+      message: warning != null ? `${base} ${warning}` : base,
     })
     throw Object.assign(new Error('confirmation_required'), { exitCode: 1 })
   }
@@ -975,9 +976,14 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     }
 
     if (allRaw['dryRun'] === true) return writeDryRun(allRaw)
+    const warning = config.intent?.warning
+    const tty = isTTYFn()
+    // --json errors are one JSON object on stderr. A plain warning line in front of that
+    // breaks callers that parse the whole stream.
+    if (warning != null && (jsonFormat !== true || tty)) process.stderr.write(`${warning}\n`)
     // await only when a prompt is possible so callers of the synchronous parse() still reach the handler in the same tick
     if ((config.intent?.destructive === true || config.intent?.requiresConfirmation === true) && allRaw['yes'] !== true) {
-      await confirmDestructive(cmd, jsonFormat)
+      await confirmDestructive(cmd, jsonFormat, jsonFormat === true ? warning : undefined)
     }
     const handlerResult = await config.handler(parsed)
     await renderResult(cmd, config, handlerResult, parsed, allRaw)

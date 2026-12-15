@@ -46404,14 +46404,14 @@
                       "name": "start",
                       "type": "string",
                       "required": false,
-                      "summary": "The start of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to 24 hours before `end`."
+                      "summary": "The start of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to 24 hours before `end`.\n\nOn Serverless and on Elasticsearch 9.7.0 and later, when `name` is `__name__`, this value is the lower bound of the range.\nIf it is at most one day before `end`, the endpoint reads from this value.\nIf it is earlier than that, the endpoint instead reads from one day before `end`, and the response includes a warning.\nThe default of 24 hours before `end` is within that limit, so it is read in full.\nValues of any other label use the requested range.\n\nOn Elasticsearch 9.7.0 and later, `esql.query.metrics_info_max_time_range` changes how far before `end` this value is honored.\nTo remove the limit, use a setting value of `-1`.\n`esql.query.metrics_info_max_time_range` is not available on Serverless."
                     },
                     {
                       "role": "flag",
                       "name": "end",
                       "type": "string",
                       "required": false,
-                      "summary": "The end of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time."
+                      "summary": "The end of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time.\n\nOn Serverless and on Elasticsearch 9.7.0 and later, when `name` is `__name__`, this value is the upper bound of the range.\nThe one-day limit is counted back from this value: the endpoint reads the most recent day that ends at `end`, or from `start` if `start` is later than one day before `end`.\nThe limit does not move `end`.\nIf this value is in the future, the limit is counted back from the current time instead.\nValues of any other label use the requested range.\n\nOn Elasticsearch 9.7.0 and later, `esql.query.metrics_info_max_time_range` changes how far back from this value is read.\nTo remove the limit, use a setting value of `-1`.\n`esql.query.metrics_info_max_time_range` is not available on Serverless."
                     },
                     {
                       "role": "flag",
@@ -46425,7 +46425,7 @@
                       "name": "name",
                       "type": "string",
                       "required": true,
-                      "summary": "The name of the label."
+                      "summary": "The name of the label.\n\nOn Serverless and on Elasticsearch 9.7.0 and later, a one-day read limit applies when this path part is `__name__`.\nValues of any other label use the requested range."
                     },
                     {
                       "role": "flag",
@@ -46515,14 +46515,14 @@
                       "name": "start",
                       "type": "string",
                       "required": false,
-                      "summary": "The start of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to 24 hours before `end`."
+                      "summary": "The start of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to 24 hours before `end`.\n\nOn Serverless and on Elasticsearch 9.7.0 and later, this value is the lower bound of the range.\nIf it is at most one day before `end`, the endpoint reads from this value.\nIf it is earlier than that, the endpoint instead reads from one day before `end`, and the response includes a warning.\nThe default of 24 hours before `end` is within that limit, so it is read in full.\n\nOn Elasticsearch 9.7.0 and later, `esql.query.metrics_info_max_time_range` changes how far before `end` this value is honored.\nTo remove the limit, use a setting value of `-1`.\n`esql.query.metrics_info_max_time_range` is not available on Serverless."
                     },
                     {
                       "role": "flag",
                       "name": "end",
                       "type": "string",
                       "required": false,
-                      "summary": "The end of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time."
+                      "summary": "The end of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time.\n\nOn Serverless and on Elasticsearch 9.7.0 and later, this value is the upper bound of the range.\nThe one-day limit is counted back from this value: the endpoint reads the most recent day that ends at `end`, or from `start` if `start` is later than one day before `end`.\nThe limit does not move `end`.\nIf this value is in the future, the limit is counted back from the current time instead.\n\nOn Elasticsearch 9.7.0 and later, `esql.query.metrics_info_max_time_range` changes how far back from this value is read.\nTo remove the limit, use a setting value of `-1`.\n`esql.query.metrics_info_max_time_range` is not available on Serverless."
                     },
                     {
                       "role": "flag",
@@ -47119,14 +47119,14 @@
                       "name": "start",
                       "type": "string",
                       "required": false,
-                      "summary": "The start of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to 24 hours before `end`."
+                      "summary": "The start of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to 24 hours before `end`.\n\nOn Serverless and on Elasticsearch 9.7.0 and later, this value is the lower bound of the range.\nIf it is at most one day before `end`, the endpoint reads from this value.\nIf it is earlier than that, the endpoint instead reads from one day before `end`, and the response includes a warning.\nThe default of 24 hours before `end` is within that limit, so it is read in full.\n\nOn Elasticsearch 9.7.0 and later, `esql.query.metrics_info_max_time_range` changes how far before `end` this value is honored.\nTo remove the limit, use a setting value of `-1`.\n`esql.query.metrics_info_max_time_range` is not available on Serverless."
                     },
                     {
                       "role": "flag",
                       "name": "end",
                       "type": "string",
                       "required": false,
-                      "summary": "The end of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time."
+                      "summary": "The end of the time range, as an RFC 3339 timestamp or Unix time in seconds.\nDefaults to the current time.\n\nOn Serverless and on Elasticsearch 9.7.0 and later, this value is the upper bound of the range.\nThe one-day limit is counted back from this value: the endpoint reads the most recent day that ends at `end`, or from `start` if `start` is later than one day before `end`.\nThe limit does not move `end`.\nIf this value is in the future, the limit is counted back from the current time instead.\n\nOn Elasticsearch 9.7.0 and later, `esql.query.metrics_info_max_time_range` changes how far back from this value is read.\nTo remove the limit, use a setting value of `-1`.\n`esql.query.metrics_info_max_time_range` is not available on Serverless."
                     },
                     {
                       "role": "flag",
@@ -65133,6 +65133,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "include-threads",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "Adds a `threads` object to each conversation. `threads.results` holds up to 5 of its most recently created threads, newest first, and `threads.total` is the number of threads the conversation has."
+                    },
+                    {
+                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -68540,11 +68547,32 @@
                   "name": "post-alerting-rules-backfill-schedule",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "body",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Schedule a backfill for rules",
@@ -72363,11 +72391,34 @@
                   "name": "delete-case",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "ids",
+                      "type": "array",
+                      "required": true,
+                      "summary": "The cases that you want to removed. To get the case identifiers, use the search cases (`_find`) API. In the Dev Console, you can specify the array of cases in the following format: `ids=[\"e58e77e3-ef8e-4251-926f-efb115f3c4ec\"]`. In `curl`, all non-ASCII characters must be URL encoded. For example: `ids=%5B%22e58e77e3-ef8e-4251-926f-efb115f3c4ec%22%5D`\n",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     },
                     {
                       "role": "flag",
@@ -72561,11 +72612,176 @@
                   "name": "find-cases",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "assignees",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Filters the returned cases by assignees. Valid values are `none` or unique identifiers for the user profiles. These identifiers can be found by using the suggest user profile API.\n",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "category",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Filters the returned cases by category.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "default-search-operator",
+                      "type": "string",
+                      "required": false,
+                      "summary": "he default operator to use for the simple_query_string."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "from",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Returns only cases that were created after a specific date. The date must be specified as a KQL data range or date match expression.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "owner",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "A filter to limit the response to a specific set of applications. If this parameter is omitted, the response contains information about all the cases that the user has access to read.\n",
+                      "repeatable": true,
+                      "enumValues": [
+                        "cases",
+                        "observability",
+                        "securitySolution"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "page",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The page number to return."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "per-page",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The number of items to return. Limited to 100 items."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "reporters",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Filters the returned cases by the user name of the reporter.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "search",
+                      "type": "string",
+                      "required": false,
+                      "summary": "An Elasticsearch simple_query_string query that filters the objects in the response."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "search-fields",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "The fields to perform the simple_query_string parsed query against.",
+                      "repeatable": true,
+                      "enumValues": [
+                        "description",
+                        "title"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "severity",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "The severity of the case.",
+                      "enumValues": [
+                        "critical",
+                        "high",
+                        "low",
+                        "medium"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "sort-field",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "Determines which field is used to sort the results.",
+                      "enumValues": [
+                        "createdAt",
+                        "updatedAt",
+                        "closedAt",
+                        "title",
+                        "category",
+                        "status",
+                        "severity"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "sort-order",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "Determines the sort order.",
+                      "enumValues": [
+                        "asc",
+                        "desc"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "status",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "Filters the returned cases by state.",
+                      "enumValues": [
+                        "closed",
+                        "in-progress",
+                        "open"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tags",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Filters the returned cases by tags.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "to",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Returns only cases that were created before a specific date. The date must be specified as a KQL data range or date match expression.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Search cases",
@@ -73455,7 +73671,7 @@
                       "name": "case-id",
                       "type": "string",
                       "required": true,
-                      "summary": "The caseId parameter"
+                      "summary": "The identifier for the case. To retrieve case IDs, use the search cases (`_find)` API. All non-ASCII characters must be URL encoded."
                     },
                     {
                       "role": "flag",
@@ -73643,11 +73859,38 @@
                   "name": "get-case-configuration",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "owner",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "A filter to limit the response to a specific set of applications. If this parameter is omitted, the response contains information about all the cases that the user has access to read.\n",
+                      "repeatable": true,
+                      "enumValues": [
+                        "cases",
+                        "observability",
+                        "securitySolution"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Get case settings",
@@ -73697,6 +73940,20 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "Indicates whether observables (for example, IPs, hashes, and URLs) are automatically extracted from case comments and events. When omitted, defaults to the owner's default: `true` for Security, `false` for Stack and Observability. Observable extraction is available only for Security cases. For Stack and Observability cases, a value that is not sent resolves to `false`, and setting it to `true` returns a 400 error.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "observable-types",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "observable-type-settings",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
                     },
                     {
                       "role": "flag",
@@ -73798,6 +74055,20 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "Indicates whether observables (for example, IPs, hashes, and URLs) are automatically extracted from case comments and events. Observable extraction is available only for Security cases. For Stack and Observability cases, changing it to `true` returns a 400 error. A request that keeps an already stored `true` is accepted.\n"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "observable-types",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "observable-type-settings",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
                     },
                     {
                       "role": "flag",
@@ -74279,11 +74550,38 @@
                   "name": "get-case-reporters",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "owner",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "A filter to limit the response to a specific set of applications. If this parameter is omitted, the response contains information about all the cases that the user has access to read.\n",
+                      "repeatable": true,
+                      "enumValues": [
+                        "cases",
+                        "observability",
+                        "securitySolution"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Get case creators",
@@ -74303,11 +74601,38 @@
                   "name": "get-case-tags",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "owner",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "A filter to limit the response to a specific set of applications. If this parameter is omitted, the response contains information about all the cases that the user has access to read.\n",
+                      "repeatable": true,
+                      "enumValues": [
+                        "cases",
+                        "observability",
+                        "securitySolution"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Get case tags",
@@ -74327,11 +74652,113 @@
                   "name": "get-case-templates",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "page",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The page number to return."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "per-page",
+                      "type": "number",
+                      "required": false,
+                      "summary": "The number of items to return. Limited to 100 items."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "sort-field",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "Determines which field is used to sort the results.",
+                      "enumValues": [
+                        "templateId",
+                        "name",
+                        "templateVersion",
+                        "owner",
+                        "deletedAt",
+                        "author",
+                        "usageCount",
+                        "fieldCount",
+                        "lastUsedAt",
+                        "isDefault",
+                        "isLatest"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "sort-order",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "Determines the sort order.",
+                      "enumValues": [
+                        "asc",
+                        "desc"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "search",
+                      "type": "string",
+                      "required": false,
+                      "summary": "An Elasticsearch simple_query_string query that filters the objects in the response."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "owner",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "A filter to limit the response to a specific set of applications. If this parameter is omitted, the response contains information about all the cases that the user has access to read.\n",
+                      "repeatable": true,
+                      "enumValues": [
+                        "cases",
+                        "observability",
+                        "securitySolution"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "tags",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Filters the returned templates by tags.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "author",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Filters the returned templates by author username.",
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "is-enabled",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "Filters the returned templates by their enabled state."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Get all case templates",
@@ -74942,6 +75369,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "is-outbound-actions-enabled",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When false, this connector does not run actions, and its credentials and action settings are optional. Only valid for connectors that both send and receive, and at least one of inbound events or outbound actions must be on. Defaults to true."
+                    },
+                    {
+                      "role": "flag",
                       "name": "name",
                       "type": "string",
                       "required": true,
@@ -75008,6 +75442,13 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "Turn receiving inbound events on or off. Omit to keep the current setting. Only valid for connectors that both send and receive."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "is-outbound-actions-enabled",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "Turn running outbound actions on or off. Omit to keep the current setting. When false, credentials and action settings are optional. Only valid for connectors that both send and receive, and at least one of inbound events or outbound actions must be on."
                     },
                     {
                       "role": "flag",
@@ -75200,6 +75641,91 @@
             {
               "segment": "context-engine",
               "commands": [
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "context-engine"
+                  ],
+                  "name": "post-context-engine-recall",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "format",
+                      "type": "enum",
+                      "required": false,
+                      "summary": "How the recalled results are returned. `yaml` returns `{ context, took_ms }`, with the results as a YAML document in `context`. `json` returns `{ results, took_ms }`, with the results as structured objects.",
+                      "enumValues": [
+                        "yaml",
+                        "json"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "include",
+                      "type": "array",
+                      "required": true,
+                      "summary": "The stores to search: `session_events`, `session_memory`, `ai_index:*`, or `ai_index:<ai_index_id>`.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "query",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The question to recall context for."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "session-ids",
+                      "type": "array",
+                      "required": false,
+                      "summary": "Narrows `session_events` and `session_memory` results to one or more sessions.",
+                      "repeatable": true,
+                      "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "token-budget",
+                      "type": "number",
+                      "required": false,
+                      "summary": "Approximate token budget for the returned context (1000 to 25000, defaults to 6000). Token counts are estimates."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "user-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "Filters results to one user's memories and user-scoped context, as a Kibana user profile UID, or `service_account:<id>` for a service account. Naming another user requires `contextEngine:manage_memory`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Recall context",
+                  "intent": {
+                    "requiresAuth": true
+                  }
+                },
                 {
                   "path": [
                     "stack",
@@ -75620,6 +76146,58 @@
                     }
                   ],
                   "summary": "Describe an AI Index",
+                  "intent": {
+                    "destructive": false,
+                    "idempotent": true,
+                    "scope": "global",
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "stack",
+                    "kb",
+                    "context-engine"
+                  ],
+                  "name": "get-context-engine-memory",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "user-id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "The user to read for, as a Kibana user profile UID, or `service_account:<id>` for a service account. Omit this field to use the caller. Naming another user requires `contextEngine:manage_memory`."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "session-id",
+                      "type": "string",
+                      "required": false,
+                      "summary": "Only the memories of this session."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "List session memories",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -81933,6 +82511,13 @@
                     },
                     {
                       "role": "flag",
+                      "name": "skip-asset-verification",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, Elasticsearch assets that are missing after the installation are only logged instead of failing the installation. Use it to recover from an unexpected asset verification failure."
+                    },
+                    {
+                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -82000,6 +82585,13 @@
                       "required": true,
                       "repeatable": true,
                       "elementType": "string"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "skip-asset-verification",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, Elasticsearch assets that are missing after the installation are only logged instead of failing the installation. Use it to recover from an unexpected asset verification failure."
                     },
                     {
                       "role": "flag",
@@ -90844,11 +91436,32 @@
                   "name": "ml-sync",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "simulate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "When true, simulates the synchronization by returning only the list of actions that would be performed."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Sync saved objects in the default space",
@@ -91617,11 +92230,32 @@
                   "name": "post-saved-objects-bulk-get",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "body",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Get saved objects",
@@ -91638,11 +92272,32 @@
                   "name": "post-saved-objects-bulk-resolve",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "body",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Resolve saved objects",
@@ -91659,11 +92314,32 @@
                   "name": "put-saved-objects-bulk-update",
                   "parameters": [
                     {
+                      "role": "flag",
+                      "name": "body",
+                      "type": "array",
+                      "required": false,
+                      "repeatable": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
                       "role": "dryRun",
                       "name": "dry-run",
                       "type": "boolean",
                       "required": false,
                       "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
                     }
                   ],
                   "summary": "Update saved objects",
@@ -125414,6 +126090,674 @@
             }
           ],
           "summary": "Elastic Cloud Monitoring (AutoOps) for deployments, projects, and connected clusters"
+        },
+        {
+          "segment": "connected",
+          "commands": [],
+          "namespaces": [
+            {
+              "segment": "clusters",
+              "commands": [
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "clusters"
+                  ],
+                  "name": "list-clusters",
+                  "parameters": [],
+                  "summary": "Get Cloud Connected clusters",
+                  "intent": {
+                    "destructive": false,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "clusters"
+                  ],
+                  "name": "create-cluster",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "create-api-key",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "If true, the response will return an API Key with cloud-connected-admin permissions scoped to the cluster being created. This API Key will be revoked when the cluster is disconnected."
+                    },
+                    {
+                      "role": "flag",
+                      "name": "name",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "self-managed-cluster",
+                      "type": "string",
+                      "required": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "license",
+                      "type": "string",
+                      "required": true
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Create a Cloud Connected cluster.",
+                  "intent": {
+                    "destructive": false,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "clusters"
+                  ],
+                  "name": "get-cluster",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the Cloud Connected cluster"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Get a Cloud Connected cluster",
+                  "intent": {
+                    "destructive": false,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "clusters"
+                  ],
+                  "name": "delete-cluster",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the Cloud Connected cluster"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "if-match",
+                      "type": "string",
+                      "required": false,
+                      "summary": "ETag value fetched in a previous GET cluster request. Used to prevent simultaneous updates"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Disconnect a Cloud Connected cluster",
+                  "intent": {
+                    "destructive": true,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "clusters"
+                  ],
+                  "name": "patch-cluster",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the Cloud Connected cluster"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "if-match",
+                      "type": "string",
+                      "required": false,
+                      "summary": "ETag value fetched in a previous GET cluster request. Used to prevent simultaneous updates"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "name",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "self-managed-cluster",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "license",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "services",
+                      "type": "string",
+                      "required": false
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Update a Cloud Connected cluster",
+                  "intent": {
+                    "destructive": true,
+                    "requiresAuth": true
+                  }
+                }
+              ],
+              "namespaces": [],
+              "summary": "Cloud Connect clusters commands"
+            },
+            {
+              "segment": "organizations",
+              "commands": [
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "organizations"
+                  ],
+                  "name": "get-subscription",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "organization-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the organization"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Get subscription state",
+                  "intent": {
+                    "destructive": false,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "organizations"
+                  ],
+                  "name": "get-terms-and-conditions",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "organization-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the organization"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    }
+                  ],
+                  "summary": "Get acceptance info of terms and conditions",
+                  "intent": {
+                    "destructive": false,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "organizations"
+                  ],
+                  "name": "accept-terms-and-conditions",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "organization-id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the organization"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Accept terms and conditions",
+                  "intent": {
+                    "destructive": true,
+                    "requiresAuth": true
+                  }
+                }
+              ],
+              "namespaces": [],
+              "summary": "Cloud Connect organizations commands"
+            },
+            {
+              "segment": "rotation-of-api-keys",
+              "commands": [
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "rotation-of-api-keys"
+                  ],
+                  "name": "revoke-pending-cluster-api-keys",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the Cloud Connected cluster"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "if-match",
+                      "type": "string",
+                      "required": false,
+                      "summary": "ETag value fetched in a previous GET cluster request. Used to prevent simultaneous updates"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Revoke previously rotated Cluster API Keys",
+                  "intent": {
+                    "destructive": true,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "rotation-of-api-keys"
+                  ],
+                  "name": "rotate-cluster-api-key",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the Cloud Connected cluster"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "if-match",
+                      "type": "string",
+                      "required": false,
+                      "summary": "ETag value fetched in a previous GET cluster request. Used to prevent simultaneous updates"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Rotate the Cloud Connected cluster API Key",
+                  "intent": {
+                    "destructive": true,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "rotation-of-api-keys"
+                  ],
+                  "name": "revoke-pending-service-api-keys",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the Cloud Connected cluster"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "service",
+                      "type": "enum",
+                      "required": true,
+                      "summary": "The name of the Cloud Connected service",
+                      "enumValues": [
+                        "eis"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "if-match",
+                      "type": "string",
+                      "required": false,
+                      "summary": "ETag value fetched in a previous GET cluster request. Used to prevent simultaneous updates"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Revoke previously rotated service API Keys",
+                  "intent": {
+                    "destructive": true,
+                    "requiresAuth": true
+                  }
+                },
+                {
+                  "path": [
+                    "cloud",
+                    "connected",
+                    "rotation-of-api-keys"
+                  ],
+                  "name": "rotate-service-api-key",
+                  "parameters": [
+                    {
+                      "role": "flag",
+                      "name": "id",
+                      "type": "string",
+                      "required": true,
+                      "summary": "The ID of the Cloud Connected cluster"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "service",
+                      "type": "enum",
+                      "required": true,
+                      "summary": "The name of the Cloud Connected service",
+                      "enumValues": [
+                        "eis"
+                      ]
+                    },
+                    {
+                      "role": "flag",
+                      "name": "if-match",
+                      "type": "string",
+                      "required": false,
+                      "summary": "ETag value fetched in a previous GET cluster request. Used to prevent simultaneous updates"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "input-file",
+                      "type": "string",
+                      "required": false,
+                      "summary": "path to a JSON file to use as command input"
+                    },
+                    {
+                      "role": "dryRun",
+                      "name": "dry-run",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "validate all inputs and exit without performing any action"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "no-validate",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "skip input validation and send the request as-is"
+                    },
+                    {
+                      "role": "flag",
+                      "name": "yes",
+                      "type": "boolean",
+                      "required": false,
+                      "summary": "confirm destructive action without prompting"
+                    }
+                  ],
+                  "summary": "Rotate a Cloud Connected service API Key",
+                  "intent": {
+                    "destructive": true,
+                    "requiresAuth": true
+                  }
+                }
+              ],
+              "namespaces": [],
+              "summary": "Cloud Connect rotation-of-api-keys commands"
+            }
+          ],
+          "summary": "Elastic Cloud Connect clusters, organizations, and API keys"
         }
       ],
       "summary": "Manage Elastic Cloud (hosted deployments and serverless projects)"
