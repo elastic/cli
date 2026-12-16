@@ -35,6 +35,45 @@ describe('buildKibanaRequestParams', () => {
     assert.equal(result.multipartFields, undefined)
   })
 
+  describe('x-found-in space', () => {
+    const def: KbApiDefinition = {
+      name: 'get-rule',
+      namespace: 'alerting',
+      description: 'Get a rule',
+      method: 'GET',
+      path: '/api/alerting/rule/{id}',
+      input: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', 'x-found-in': 'path' },
+          space_id: { type: 'string', 'x-found-in': 'space' },
+        },
+        required: ['id'],
+      },
+    }
+
+    it('prefixes the path with /s/<space_id> and keeps it out of query and body', () => {
+      const result = build(def, parsed({ id: 'r1', space_id: 'marketing' }))
+      assert.equal(result.path, '/s/marketing/api/alerting/rule/r1')
+      assert.equal(result.querystring, undefined)
+      assert.equal(result.body, undefined)
+    })
+
+    it('leaves the path unprefixed when space_id is absent', () => {
+      assert.equal(build(def, parsed({ id: 'r1' })).path, '/api/alerting/rule/r1')
+    })
+
+    it('percent-encodes space_id', () => {
+      assert.equal(build(def, parsed({ id: 'r1', space_id: 'a/b?#' })).path, '/s/a%2Fb%3F%23/api/alerting/rule/r1')
+    })
+
+    for (const bad of ['', '.', '..']) {
+      it(`rejects space_id ${JSON.stringify(bad)}`, () => {
+        assert.throws(() => build(def, parsed({ id: 'r1', space_id: bad })), { code: 'input_error' })
+      })
+    }
+  })
+
   it('sends a body field named "file" as JSON for a non-multipart endpoint', () => {
     // Constructed: no real non-multipart definition has a body field named `file`,
     // so this guards against reintroducing a value-based multipart heuristic.

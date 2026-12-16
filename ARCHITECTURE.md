@@ -32,7 +32,7 @@ Properties and roots carry `x-` annotations. Two classes, and the distinction ma
 
 | Key | Level | Class | Consumer |
 |---|---|---|---|
-| `x-found-in` | property | routing | request builders |
+| `x-found-in` | property | routing | request builders (`path`, `query`, `body`, `header`; Kibana-only `space` becomes a `/s/<space>` path prefix) |
 | `x-body-root` | property | routing | body promotion in the ES, Kibana, and Cloud request builders |
 | `x-api`, `x-method`, `x-path`, `x-urls`, `x-body-format` | root | routing | duplicates of the definition's own fields |
 | `x-availability`, `x-deprecated` | root + property | user-facing | not yet surfaced |

@@ -43,6 +43,7 @@ export const MULTIPART_ENDPOINTS = new Set([
  * - `"path"` -> interpolated into URL path
  * - `"query"` -> sent as querystring; arrays as JSON or repeated keys (see `serializeQueryValue`)
  * - `"body"` (or absent) -> collected into request body
+ * - `"space"` -> Kibana space, sent as a `/s/<space>` path prefix
  *
  * @param def - the API definition describing the Kibana endpoint
  * @param parsed - the CLI-parsed result; all API params live in `parsed.input`
@@ -57,7 +58,10 @@ export function buildKibanaRequestParams (
   const input = (parsed.input ?? {}) as Record<string, unknown>
 
   requirePathParams(schemaArgs, input)
-  const path = interpolatePath(def.path, input, encodePathParam)
+  const spaceArg = schemaArgs.find((a) => a.foundIn === 'space')
+  const space = spaceArg == null ? undefined : input[spaceArg.schemaKey]
+  const prefix = space === undefined ? '' : `/s/${encodePathParam(String(space))}`
+  const path = prefix + interpolatePath(def.path, input, encodePathParam)
   const querystring = Object.fromEntries(
     Object.entries(routeQuery(schemaArgs, input)).map(([key, value]) => [key, serializeQueryValue(value, schemaArgs.find((a) => a.schemaKey === key))])
   )
