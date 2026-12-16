@@ -56,6 +56,7 @@ export function createKbHandler (
       const body = await client.request(params, def.responseType)
       return body as HandlerResult
     } catch (err) {
+      if ((err as { code?: string }).code === 'input_error') return inputError(err)
       return kibanaApiError(err)
     }
   }

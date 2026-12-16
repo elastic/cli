@@ -121,6 +121,35 @@ describe('KibanaClient.request', () => {
     assert.equal(capturedHeaders['Authorization'], expected)
   })
 
+  describe('space prefix with a space already in the configured URL', () => {
+    function clientFor (baseUrl: string) {
+      const client = new KibanaClient(baseUrl, { api_key: 'k' })
+      let calls = 0
+      client._testSetFetch((() => { calls++; return Promise.resolve(new Response('{}', { status: 200 })) }) as typeof fetch)
+      return { client, calls: () => calls }
+    }
+
+    for (const baseUrl of ['http://localhost:5601/s/sales', 'http://localhost:5601/proxy/s/sales/']) {
+      it(`rejects before sending for ${baseUrl}`, async () => {
+        const { client, calls } = clientFor(baseUrl)
+        await assert.rejects(client.request({ method: 'GET', path: '/s/marketing/api/status' }), { code: 'input_error', message: /\/s\/sales/ })
+        assert.equal(calls(), 0)
+      })
+    }
+
+    it('allows a space prefix under a reverse-proxy base path', async () => {
+      const { client, calls } = clientFor('http://localhost:5601/kibana')
+      await client.request({ method: 'GET', path: '/s/marketing/api/status' })
+      assert.equal(calls(), 1)
+    })
+
+    it('allows an unprefixed path against a space URL', async () => {
+      const { client, calls } = clientFor('http://localhost:5601/s/sales')
+      await client.request({ method: 'GET', path: '/api/status' })
+      assert.equal(calls(), 1)
+    })
+  })
+
   it('sends a querystring array as repeated keys', async () => {
     const client = makeClient()
     let capturedUrl = ''
