@@ -196,6 +196,7 @@ After every implementation change:
 When constructing URLs, sending credentials, or making HTTP requests:
 
 - **Encode path parameters**: Use `encodeURIComponent()` or an equivalent wrapper. Never bare `String(value)`.
+- **Validate IDs the server parses itself**: Encoding is not enough when the server matches a segment with its own grammar (e.g. Kibana's `/s/<space>` prefix). Reject non-matching values with `input_error` instead of sending a request that silently targets the wrong resource.
 - **Validate URL schemes**: Reject anything other than `http://` or `https://`. Warn on plaintext `http://` for non-localhost targets.
 - **Audit before copying**: If replicating URL-building logic from another file, check it for encoding and validation gaps.
 - **Set `redirect: 'error'`** (or `'manual'`) on every `fetch` call that sends credentials. Never rely on the default `'follow'`.
