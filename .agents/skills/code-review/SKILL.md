@@ -1,19 +1,13 @@
 ---
 name: code-review
-description: Review every pull request for CLI behavior, tests that cannot fail, and special cases keyed on generated names.
+description: Guidelines to apply when doing a code review on a pull request
 ---
 
-CI checks formatting, SPDX headers, lint, and commit titles. Do not report those.
-
-- Command authoring rules and the security checklist in `AGENTS.md` apply. Read `ARCHITECTURE.md` before flagging a structural change.
-- Config schema changes in `src/config/schema.ts` belong in `docs/cli/configuration_reference.md`.
-- New global flags or environment variables belong in `docs/cli/`.
-- A behavior change needs a unit test. A changed test can still fail. If deleting the new behavior leaves the test green, flag the test. Assert the behavior on the command that has it, and its absence on a sibling that takes the same path.
-- Honor global flags. `--json` stderr is one JSON value when the process is not a TTY. `--no-color` suppresses ANSI.
-- Reuse the factory (`hasGlobalJsonFlag`, the handler return value). Do not read `process.argv` or write `process.stdout` for output the factory already owns.
-- A new `@elastic/schemas` subpath loaded at runtime is registered in `scripts/generate-schema-loaders.mjs`.
-- Do not patch upstream schema data in this repo. Flag an override table keyed by schema names, a `def.name` check, or a rename of a generated command, unless a maintainer approved the stopgap and an upstream issue is linked. See "Fix at the source" in `AGENTS.md`.
-- Key a special case on the fact. A generated command name, `def.name`, or a path prefix is the wrong key when the fact is a response header, an HTTP header, or the shape of an export. Match header names case-insensitively.
-- Do not add a second sanitizer or schema walker next to one that already exists. Search the sibling file first.
-- Put what the product does to stored data in the spec description that `--help` prints.
-- Flag a field whose name is wrong for a branch that reads it.
+- All guidelines documented in the AGENTS.md, ARCHITECTURE.md, CONTRIBUTING.md and any other linked documents **MUST** be respected.
+- If changes are made to the `elasticrc` configuration schema (see `src/config/schema.ts`), they **MUST** be included in `docs/cli/configuration_reference.md` and **SHOULD** be mentioned in the README if they are broadly useful.
+- If support for new global arguments or environment variables is added, they **MUST** be mentioned in documentation in `./docs/cli/` and **SHOULD** be in the README.
+- All changes **MUST** be covered by unit tests.
+- Extra attention **SHOULD** be given to *existing unit tests that have changed*, to ensure that the change does not allow regressions, that it actually tests what it states, and that it is still possible for the test to fail under some circumstance (i.e. does not do the functional equivalent of `assert(true)`).
+- All global CLI options **MUST** be respected by all new changes. For example, if a global `--no-color` flag is supported by the CLI, and `renderText` is updated to emit ANSI, `renderText` must not emit ANSI when that flag is set.
+- Code should **ALWAYS** reuse provided factories and utilities instead of Node.js globals (`hasGlobalJsonFlag` instead of `process.argv.includes('--json')`, handler return value instead of `process.stdout.write`) unless there is a **VERY** clear reason to circumvent the ideal path.
+- Changes that work around upstream data (override tables keyed by `@elastic/schemas` names, special cases on `def.name`, renames of generated commands) **MUST** be flagged unless a maintainer approved a stopgap and an upstream issue is linked. See "Fix at the source" in AGENTS.md.
