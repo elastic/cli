@@ -135,6 +135,17 @@ describe('createKbHandler', () => {
     assert.equal(result.error.code, 'input_error')
   })
 
+  for (const rejection of [null, undefined]) {
+    it(`returns kibana_api_error when client.request rejects with ${String(rejection)}`, async () => {
+      const handler = createKbHandler(listDef(), {
+        getKibanaClient: () => ({ request: async () => Promise.reject(rejection) } as unknown as KibanaClient),
+        buildKibanaRequestParams: () => ({ method: 'GET', path: '/test' }),
+      })
+      const result = await handler(parsed()) as { error: { code: string } }
+      assert.equal(result.error.code, 'kibana_api_error')
+    })
+  }
+
   it('derives routing args from def.input once, at creation', async () => {
     const def: KbApiDefinition = {
       ...listDef(),
