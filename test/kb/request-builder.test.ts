@@ -63,11 +63,12 @@ describe('buildKibanaRequestParams', () => {
       assert.equal(build(def, parsed({ id: 'r1' })).path, '/api/alerting/rule/r1')
     })
 
-    it('percent-encodes space_id', () => {
-      assert.equal(build(def, parsed({ id: 'r1', space_id: 'a/b?#' })).path, '/s/a%2Fb%3F%23/api/alerting/rule/r1')
+    it('accepts lowercase letters, digits, "_" and "-"', () => {
+      assert.equal(build(def, parsed({ id: 'r1', space_id: 'a-b_9' })).path, '/s/a-b_9/api/alerting/rule/r1')
     })
 
-    for (const bad of ['', '.', '..']) {
+    // Kibana only routes /s/<id> when the ID matches /^[a-z0-9_-]+$/.
+    for (const bad of ['', '.', '..', 'a/b?#', 'Marketing', '\ud800', null, 1]) {
       it(`rejects space_id ${JSON.stringify(bad)}`, () => {
         assert.throws(() => build(def, parsed({ id: 'r1', space_id: bad })), { code: 'input_error' })
       })

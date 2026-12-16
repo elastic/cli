@@ -60,7 +60,13 @@ export function buildKibanaRequestParams (
   requirePathParams(schemaArgs, input)
   const spaceArg = schemaArgs.find((a) => a.foundIn === 'space')
   const space = spaceArg == null ? undefined : input[spaceArg.schemaKey]
-  const prefix = space === undefined ? '' : `/s/${encodePathParam(String(space))}`
+  if (space !== undefined && (typeof space !== 'string' || !/^[a-z0-9_-]+$/.test(space))) {
+    throw Object.assign(
+      new Error(`Invalid space ID ${JSON.stringify(space)}: use only lowercase letters, digits, "_" and "-"`),
+      { code: 'input_error' }
+    )
+  }
+  const prefix = space === undefined ? '' : `/s/${space}`
   const path = prefix + interpolatePath(def.path, input, encodePathParam)
   const querystring = Object.fromEntries(
     Object.entries(routeQuery(schemaArgs, input)).map(([key, value]) => [key, serializeQueryValue(value, schemaArgs.find((a) => a.schemaKey === key))])
