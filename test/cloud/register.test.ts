@@ -5,8 +5,12 @@
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import type { Command } from 'commander'
 import { registerCloudCommands, simplifyProjectCommandName } from '../../src/cloud/register.ts'
 import type { CloudApiDefinition } from '../../src/cloud/types.ts'
+
+const warningOf = (c: Command): string | undefined =>
+  (c as unknown as { _commandConfig?: { config: { intent?: { warning?: string } } } })._commandConfig?.config.intent?.warning
 
 describe('registerCloudCommands', () => {
   describe('top-level tree', () => {
@@ -46,19 +50,15 @@ describe('registerCloudCommands', () => {
       assert.ok(clusters.commands.map((c) => c.name()).includes('list-clusters'))
       const del = clusters.commands.find((c) => c.name() === 'delete-cluster')!
       assert.ok(del.options.map((o) => o.long).includes('--if-match'))
-      const delIntent = (del as unknown as { _commandConfig?: { config: { intent?: { warning?: string } } } })._commandConfig?.config.intent
-      assert.equal(delIntent?.warning, del.description())
+      assert.equal(warningOf(del), del.description())
       assert.match(del.description(), /permanently deleted/)
       const list = clusters.commands.find((c) => c.name() === 'list-clusters')!
-      const listWarning = (list as unknown as { _commandConfig?: { config: { intent?: { warning?: string } } } })._commandConfig?.config.intent?.warning
-      assert.equal(listWarning, undefined)
+      assert.equal(warningOf(list), undefined)
       const patch = clusters.commands.find((c) => c.name() === 'patch-cluster')!
-      const patchWarning = (patch as unknown as { _commandConfig?: { config: { intent?: { warning?: string } } } })._commandConfig?.config.intent?.warning
-      assert.equal(patchWarning, undefined)
+      assert.equal(warningOf(patch), undefined)
       const auth = group.commands.find((c) => c.name() === 'auth')!
       const deleteKey = auth.commands.find((c) => c.name() === 'delete-api-key')!
-      const deleteKeyWarning = (deleteKey as unknown as { _commandConfig?: { config: { intent?: { warning?: string } } } })._commandConfig?.config.intent?.warning
-      assert.equal(deleteKeyWarning, undefined)
+      assert.equal(warningOf(deleteKey), undefined)
       const orgs = group.commands.find((c) => c.name() === 'orgs')!
       assert.ok(!orgs.commands.map((c) => c.name()).includes('accept-terms-and-conditions'))
       const connectedOrgs = connected.commands.find((c) => c.name() === 'organizations')!
