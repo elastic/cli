@@ -29,7 +29,15 @@ export function commandDeprecation (def: unknown): string | undefined {
   if (def === null || typeof def !== 'object') return undefined
   const rec = def as Record<string, unknown> & { deprecated?: unknown }
   if (typeof rec.deprecated === 'string' && rec.deprecated) return rec.deprecated
-  return deprecationNote(rec['x-deprecated'])
+  const direct = deprecationNote(rec['x-deprecated'])
+  if (direct !== undefined) return direct
+  // Generated request schemas carry command-level x-deprecated at their root,
+  // inside the API definition's `input` wrapper.
+  const input = rec['input']
+  if (input !== null && typeof input === 'object' && !Array.isArray(input)) {
+    return deprecationNote((input as Record<string, unknown>)['x-deprecated'])
+  }
+  return undefined
 }
 
 /** Appends a `(deprecated...)` marker to help text, leaving it unchanged when absent. */

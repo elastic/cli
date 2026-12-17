@@ -40,6 +40,32 @@ describe('commandDeprecation', () => {
     assert.equal(commandDeprecation({}), undefined)
   })
 
+  it('reads command-level x-deprecated from the input schema root', () => {
+    assert.equal(
+      commandDeprecation({ input: { type: 'object', 'x-deprecated': { since: '7.8.0' } } }),
+      'since 7.8.0',
+    )
+    assert.equal(
+      commandDeprecation({
+        input: { type: 'object', 'x-deprecated': { since: '9.6.0', description: 'Use the streaming variant.' } },
+      }),
+      'since 9.6.0',
+    )
+  })
+
+  it('prefers an explicit or wrapper-level note over the input schema annotation', () => {
+    assert.equal(
+      commandDeprecation({ deprecated: 'old', input: { 'x-deprecated': { since: '7.8.0' } } }),
+      'old',
+    )
+    assert.equal(
+      commandDeprecation({ 'x-deprecated': 'wrapper', input: { 'x-deprecated': { since: '7.8.0' } } }),
+      'wrapper',
+    )
+    assert.equal(commandDeprecation({ input: { 'x-deprecated': {} } }), undefined)
+    assert.equal(commandDeprecation({ input: 'not-an-object' }), undefined)
+  })
+
   it('returns undefined for non-objects', () => {
     assert.equal(commandDeprecation(null), undefined)
     assert.equal(commandDeprecation('x'), undefined)
