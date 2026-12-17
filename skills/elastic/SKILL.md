@@ -5,13 +5,18 @@ description: Run the Elastic CLI from an agent host. Configure a context, run re
 
 # Elastic CLI for agents
 
+## Discover and run a command
+
+1. Start with `elastic --help` and follow the relevant namespace with `elastic <namespace> --help` until you find the command.
+2. Run `elastic <command> --help --json` to inspect its flags, types, and required fields. For example, run `elastic es search --help --json`.
+3. If you're unsure which API to use or how it behaves, look up the API with `elastic docs search` or `elastic docs ask`, then use `elastic docs read` to fetch the relevant documentation.
+4. Use `--dry-run` where supported to validate the inputs without executing. Then run the command, preferring `--json` for structured output.
+
+Use `elastic cli-schema` if you need the full command tree. Don't load `docs/cli/schema.json` directly; query the command you need.
+
 ## Interactivity
 
-Never prompt. Pass `--yes` for destructive actions. Run `--dry-run` before mutations to validate inputs without executing.
-
-## Output
-
-Prefer `--json` on every command. Discover inputs with `--help --json` or `elastic cli-schema`. Do not dump `docs/cli/schema.json` into context; query the command you need.
+Run the CLI noninteractively. Before any mutation, run the command with `--dry-run` to validate the inputs. For a destructive command, show the planned action to the user and pass `--yes` only after the user explicitly approves that specific command.
 
 ## Contexts and credentials
 
@@ -45,4 +50,4 @@ elastic es info --json
 
 ## Diagnose before retry
 
-Run `elastic status --json` before retrying a failed API call. On error, read `error.code`: `confirmation_required` means add `--yes`.
+Run `elastic status --json` before retrying a failed API call. On `confirmation_required`, read `error.message` to see which flags the command needs. If it calls for `--yes`, get the user's explicit approval before retrying.
