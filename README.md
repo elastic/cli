@@ -35,6 +35,10 @@ npx -y @elastic/cli --help
 
 ## For agents
 
+Agent hosts should read `skills/elastic/SKILL.md`. It covers non-interactive
+runs (`--yes`, `--dry-run`), JSON output, contexts, environment variables, and
+error diagnosis.
+
 Prefer `elastic <command> --help --json` for one command and `elastic cli-schema`
 for the full tree. Do not ingest `docs/cli/schema.json` directly.
 
