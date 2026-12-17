@@ -8,6 +8,7 @@ import type { CommandConfig, JsonValue, OpaqueCommandHandle } from '../factory.t
 import { inferIntentFromHttp } from '@cli-schema/spec'
 import type { KbApiDefinition } from './types.ts'
 import { validateKbApiDefinition } from './types.ts'
+import { commandDeprecation } from '../lib/deprecation.ts'
 import { kbApiManifest, loadKbApi } from './apis.ts'
 import type { KbApiMeta } from './apis.ts'
 import { createKbHandler } from './handler.ts'
@@ -33,10 +34,12 @@ function buildLeafHandle (
   overrides: Pick<CommandConfig, 'positionalArg' | 'options'> & { handler?: CommandConfig['handler'] } = {}
 ): OpaqueCommandHandle {
   validateKbApiDefinition(def)
+  const deprecated = commandDeprecation(def)
   const intent = def.intent ?? inferIntentFromHttp(def.method)
   return defineCommand({
     name: def.name,
     description: def.description,
+    ...(deprecated !== undefined ? { deprecated } : {}),
     ...(def.input !== undefined ? { input: def.input } : {}),
     readOnly: def.method === 'GET' || def.method === 'HEAD',
     handler: overrides.handler ?? createKbHandler(def),

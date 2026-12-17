@@ -113,6 +113,11 @@ export interface CommandConfig {
   /** Applied to JSON input (stdin or --input-file) before schema validation. */
   inputTransform?: (input: unknown) => unknown
   /**
+   * Marks the command deprecated. Appends a marker to `--help` and prints a
+   * one-line stderr warning on every invocation. Never hides the command.
+   */
+  deprecated?: string
+  /**
    * Reject top-level input keys the `input` schema does not declare, with an
    * `input_validation_failed` error naming each one. Set by builders whose request
    * body is rebuilt from schema properties (ES), where an undeclared key would

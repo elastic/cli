@@ -186,6 +186,17 @@ describe('registerEsCommands - namespace-less (root) definitions', () => {
     assert.equal(cmd.description(), 'Run a search')
   })
 
+  it('marks the command deprecated when the input schema root carries x-deprecated', async () => {
+    const defs: EsApiDefinition[] = [{
+      ...makeRootDef('legacy', 'Run a legacy endpoint'),
+      input: { type: 'object', 'x-deprecated': { since: '7.8.0' }, properties: {} },
+    }]
+    const handle = await registerEsCommands(defs)
+    const cmd = handle.commands.find((c) => c.name() === 'legacy')
+    assert.ok(cmd != null)
+    assert.match(cmd.description(), /Run a legacy endpoint \(deprecated: since 7\.8\.0\)/)
+  })
+
   it('throws on duplicate names among namespace-less definitions', async () => {
     const defs: EsApiDefinition[] = [makeRootDef('search'), makeRootDef('search')]
     await assert.rejects(registerEsCommands(defs), /duplicate.*search|search.*duplicate/i)
