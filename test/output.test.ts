@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it } from 'node:test'
+import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { renderText, renderTable, renderTsv, colorsEnabled, formatHandlerError, formatTextResponse } from '../src/output.ts'
 
@@ -276,6 +276,20 @@ describe('renderText', () => {
   describe('no-ANSI contract', () => {
     // eslint-disable-next-line no-control-regex
     const ansi = /\u001B\[[\d;]*m/
+    let prevNoColor: string | undefined
+    let prevForceColor: string | undefined
+    beforeEach(() => {
+      prevNoColor = process.env.NO_COLOR
+      prevForceColor = process.env.FORCE_COLOR
+      process.env.NO_COLOR = '1'
+      delete process.env.FORCE_COLOR
+    })
+    afterEach(() => {
+      if (prevNoColor === undefined) delete process.env.NO_COLOR
+      else process.env.NO_COLOR = prevNoColor
+      if (prevForceColor === undefined) delete process.env.FORCE_COLOR
+      else process.env.FORCE_COLOR = prevForceColor
+    })
     it('renderTable emits no ANSI sequences', () => {
       assert.doesNotMatch(renderTable([{ name: 'foo', count: 3 }]), ansi)
     })
