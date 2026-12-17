@@ -25,6 +25,36 @@ describe('registerCloudCommands', () => {
       assert.ok(subcommands.includes('billing'), 'billing-costs-analysis promoted to billing')
       assert.ok(subcommands.includes('hosted'),     'should have "hosted" subgroup')
       assert.ok(subcommands.includes('serverless'), 'should have "serverless" subgroup')
+      assert.ok(subcommands.includes('monitoring'), 'should have "monitoring" subgroup')
+      assert.ok(subcommands.includes('connected'), 'should have "connected" subgroup')
+    })
+
+    it('registers AutoOps insights under monitoring with upstream command names', async () => {
+      const group = await registerCloudCommands()
+      const insights = group.commands.find((c) => c.name() === 'monitoring')!
+        .commands.find((c) => c.name() === 'insights')!
+      assert.deepEqual(insights.commands.map((c) => c.name()).sort(), ['get-insight-by-id', 'search-insights'])
+      const flags = insights.commands.find((c) => c.name() === 'search-insights')!.options.map((o) => o.long)
+      assert.ok(flags.includes('--resource-type') && flags.includes('--resource-id'))
+      assert.ok(!flags.includes('--region'), 'monitoring commands must not expose --region')
+    })
+
+    it('registers Cloud Connect under connected and leaves orgs on the hosted organizations API', async () => {
+      const group = await registerCloudCommands()
+      const connected = group.commands.find((c) => c.name() === 'connected')!
+      const clusters = connected.commands.find((c) => c.name() === 'clusters')!
+      assert.ok(clusters.commands.map((c) => c.name()).includes('list-clusters'))
+      const del = clusters.commands.find((c) => c.name() === 'delete-cluster')!
+      assert.ok(del.options.map((o) => o.long).includes('--if-match'))
+      const delIntent = (del as unknown as { _commandConfig?: { config: { intent?: { warning?: string } } } })._commandConfig?.config.intent
+      assert.match(delIntent?.warning ?? '', /permanently deletes AutoOps metrics/)
+      const list = clusters.commands.find((c) => c.name() === 'list-clusters')!
+      const listWarning = (list as unknown as { _commandConfig?: { config: { intent?: { warning?: string } } } })._commandConfig?.config.intent?.warning
+      assert.equal(listWarning, undefined)
+      const orgs = group.commands.find((c) => c.name() === 'orgs')!
+      assert.ok(!orgs.commands.map((c) => c.name()).includes('accept-terms-and-conditions'))
+      const connectedOrgs = connected.commands.find((c) => c.name() === 'organizations')!
+      assert.ok(connectedOrgs.commands.map((c) => c.name()).includes('accept-terms-and-conditions'))
     })
 
     it('does not expose hosted or serverless namespaces at the top level', async () => {

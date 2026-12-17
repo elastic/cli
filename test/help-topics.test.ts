@@ -62,6 +62,8 @@ describe('help topics', () => {
     assert.match(HELP_TOPICS.environment, /FORCE_COLOR/)
     assert.match(HELP_TOPICS.environment, /--no-color/)
     assert.match(HELP_TOPICS.environment, /all output/)
+    assert.match(HELP_TOPICS.environment, /CLAUDECODE/)
+    assert.match(HELP_TOPICS.environment, /CLAUDE_CODE_CHILD_SESSION/)
     assert.match(HELP_TOPICS.environment, /\.elasticrc\.yml/)
     assert.match(HELP_TOPICS.environment, /keychain/)
     assert.match(HELP_TOPICS.environment, /allow_context_override: false/)

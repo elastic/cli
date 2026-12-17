@@ -19,6 +19,8 @@ describe('registerCloudCommandsLazy', () => {
     assert.ok(names.includes('hosted'), 'should have hosted')
     assert.ok(names.includes('serverless'), 'should have serverless')
     assert.ok(names.includes('users'), 'should have users')
+    assert.ok(names.includes('monitoring'), 'should have monitoring')
+    assert.ok(names.includes('connected'), 'should have connected')
   })
 
   it('builds real tree when targetSubNamespace is set', async () => {

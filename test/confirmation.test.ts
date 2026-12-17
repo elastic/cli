@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { Command } from 'commander'
 import { defineCommand, ttyRequiredError, _testSetConfirmReader, _testSetIsTTY, _testSetStdinReader } from '../src/factory.ts'
 import type { OpaqueCommandHandle } from '../src/factory.ts'
-import { capture } from './helpers/capture.ts'
+import { capture, captureDuring } from './helpers/capture.ts'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -131,6 +131,45 @@ describe('confirmation guard', { concurrency: false }, () => {
       assert.match(parsed.error.message, /--yes/)
     })
 
+    it('prints confirmPrompt on stderr and still refuses a non-TTY delete', async () => {
+      let handlerCalled = false
+      const cmd = defineCommand({
+        name: 'disconnect',
+        description: 'Disconnect a cluster',
+        intent: {
+          destructive: true,
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+        },
+        handler: () => { handlerCalled = true; return {} },
+      })
+      const captured = await captureDuring(() => captureErrAsync(cmd, [], []))
+      assert.equal(handlerCalled, false)
+      assert.match(captured.stderr.join(''), /permanently deletes AutoOps metrics/)
+    })
+
+    it('puts confirmPrompt in the JSON error and leaves stderr parseable', async () => {
+      let handlerCalled = false
+      const cmd = defineCommand({
+        name: 'disconnect',
+        description: 'Disconnect a cluster',
+        intent: {
+          destructive: true,
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+        },
+        handler: () => { handlerCalled = true; return {} },
+      })
+      let err = ''
+      const captured = await captureDuring(async () => {
+        err = await captureErrAsync(cmd, ['--json'], [])
+      })
+      assert.equal(handlerCalled, false)
+      assert.equal(captured.stderr.join('').includes('AutoOps metrics'), false)
+      const parsed = JSON.parse(err) as { error: { code: string; message: string } }
+      assert.equal(parsed.error.code, 'confirmation_required')
+      assert.match(parsed.error.message, /Pass --yes/)
+      assert.match(parsed.error.message, /permanently deletes AutoOps metrics/)
+    })
+
     it('requiresConfirmation intent also triggers the guard', async () => {
       const cmd = defineCommand({
         name: 'reset',
@@ -152,6 +191,24 @@ describe('confirmation guard', { concurrency: false }, () => {
 
     beforeEach(() => { restore = _testSetIsTTY(false) })
     afterEach(() => { restore() })
+
+    it('prints confirmPrompt on stderr when --yes skips the prompt', async () => {
+      let handlerCalled = false
+      const cmd = defineCommand({
+        name: 'disconnect',
+        description: 'Disconnect a cluster',
+        intent: {
+          destructive: true,
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+        },
+        handler: () => { handlerCalled = true; throw new Error('stop_here') },
+      })
+      const captured = await captureDuring(async () => {
+        try { await invokeAsync(cmd, [], ['--yes']) } catch { /* handler stops before render */ }
+      })
+      assert.equal(handlerCalled, true)
+      assert.match(captured.stderr.join(''), /permanently deletes AutoOps metrics/)
+    })
 
     it('proceeds when --yes is passed', async () => {
       let handlerCalled = false
@@ -263,7 +320,10 @@ describe('confirmation guard', { concurrency: false }, () => {
       const cmd = defineCommand({
         name: 'delete',
         description: 'Delete a resource',
-        intent: { destructive: true },
+        intent: {
+          destructive: true,
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+        },
         input: { type: 'object', properties: {} },
         handler: () => { handlerCalled = true; return {} },
       })
@@ -271,6 +331,7 @@ describe('confirmation guard', { concurrency: false }, () => {
       await invokeAsync(cmd, [], ['--dry-run'])
       assert.equal(handlerCalled, false)
       assert.match(out.stdout.join(''), /dry run/)
+      assert.equal(out.stderr.join('').includes('AutoOps metrics'), false)
     })
   })
 })

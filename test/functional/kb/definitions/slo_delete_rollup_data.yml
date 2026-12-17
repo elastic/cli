@@ -1,20 +1,22 @@
 # Copyright Elasticsearch B.V. and contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Kibana SLO API: create an SLO then disable it in the default space.
+# Kibana SLO API: create an SLO then delete its rollup and summary data in the default space.
 ---
 requires:
   serverless: true
   stack: true
+  # Missing on 9.0 (404); x-state carries no version, so gate here.
+  stack_since: 9.1.0
   serverless_project: observability
 ---
 setup:
   - do:
-      slo.create_slo_op:
+      slo.create_slo:
         space_id: default
         body:
-          id: cli-ft-disable-slo
-          name: CLI FT Disable SLO
+          id: cli-ft-delete-rollup-slo
+          name: CLI FT Delete Rollup Data SLO
           description: Created by functional test
           indicator:
             type: sli.kql.custom
@@ -32,13 +34,18 @@ setup:
 ---
 teardown:
   - do:
-      slo.delete_slo_op:
+      slo.delete_slo:
         space_id: default
-        slo_id: cli-ft-disable-slo
+        id: cli-ft-delete-rollup-slo
         ignore: [404]
 ---
-"slo disable-slo-op":
+"slo delete-rollup-data":
   - do:
-      slo.disable_slo_op:
+      slo.delete_rollup_data:
         space_id: default
-        slo_id: cli-ft-disable-slo
+        body:
+          list:
+            - cli-ft-delete-rollup-slo
+          purgePolicy:
+            purgeType: fixed_age
+            age: 7d

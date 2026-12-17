@@ -5,6 +5,7 @@
 
 import type { EsRequestParams } from '../lib/es-client.ts'
 import type { EsApiDefinition } from './types.ts'
+import { selectPathTemplate } from './types.ts'
 import type { SchemaArgDefinition } from '../lib/json-schema-args.ts'
 import type { RawJsonValue, ParsedResult } from '../factory.ts'
 import { encodeMultiTargetPathParam } from '../lib/path-encoding.ts'
@@ -15,7 +16,7 @@ import { interpolatePath, requirePathParams, routeBody, routeQuery } from '../li
  * and the schema arg definitions extracted from `def.input`.
  *
  * Each `SchemaArgDefinition` carries a `foundIn` field that determines routing:
- * - `"path"` → value is interpolated into the URL path template
+ * - `"path"` → value is interpolated into the path template chosen by `selectPathTemplate`
  * - `"query"` → value is added to the querystring (key = `schemaKey`, the snake_case ES name)
  * - `"body"` or `undefined` → value is collected into the request body object
  *
@@ -36,7 +37,8 @@ export function buildRequestParams (
   const rawBody = parsed.rawBodyValues ?? {}
 
   requirePathParams(schemaArgs, input)
-  const path = interpolatePath(def.path, input, encodeMultiTargetPathParam)
+  const supplied = schemaArgs.filter((a) => a.foundIn === 'path' && input[a.schemaKey] !== undefined).map((a) => a.schemaKey)
+  const path = interpolatePath(selectPathTemplate(def, supplied), input, encodeMultiTargetPathParam)
   const querystring = routeQuery(schemaArgs, input)
   const body = collectBody(schemaArgs, input, rawBody, def.path, def.bodyFormat)
 

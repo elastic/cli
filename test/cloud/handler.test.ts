@@ -48,6 +48,7 @@ function failingClient(err: Error): CloudClient {
   return {
     baseUrl: 'https://api.elastic-cloud.com',
     request: async () => { throw err },
+    requestWithMeta: async () => { throw err },
     _testSetFetch: () => {},
   } as unknown as CloudClient
 }
@@ -173,6 +174,72 @@ describe('createCloudHandler', () => {
       assert.equal(result.error.message, message)
       assert.equal(result.error.hint, undefined, JSON.stringify(message))
     }
+  })
+
+  it('keeps the ETag mismatch message when the 412 body is a MultiErrorResponse', async () => {
+    const body = JSON.stringify({ errors: [{ message: 'precondition failed', code: 'conflict' }] })
+    const handler = createCloudHandler({
+      name: 'delete-cluster',
+      namespace: 'clusters',
+      description: 'Disconnect a cluster',
+      method: 'DELETE',
+      path: '/api/v1/cloud-connected/clusters/{id}',
+    }, {
+      getCloudClient: () => failingClient(new HttpResponseError(412, body, 'ETag mismatch, GET again')),
+      buildCloudRequestParams: () => ({ method: 'DELETE', path: '/api/v1/cloud-connected/clusters/c1' }),
+    })
+    const result = await handler(parsed()) as { error: { message: string } }
+    assert.equal(result.error.message, 'ETag mismatch, GET again')
+  })
+
+  it('still reports a 412 body when the client did not send If-Match', async () => {
+    const body = JSON.stringify({ errors: [{ message: 'precondition failed' }] })
+    const handler = createCloudHandler(listDef(), {
+      getCloudClient: () => failingClient(new HttpResponseError(412, body)),
+      buildCloudRequestParams: () => ({ method: 'GET', path: '/test' }),
+    })
+    const result = await handler(parsed()) as { error: { message: string } }
+    assert.equal(result.error.message, 'precondition failed')
+  })
+
+  it('adds the response ETag for Cloud Connect commands without keying on the command name', async () => {
+    for (const spec of [
+      { name: 'fetch-cluster', method: 'GET' as const },
+      { name: 'patch-cluster', method: 'PATCH' as const },
+      { name: 'rotate-cluster-api-key', method: 'POST' as const },
+    ]) {
+      const handler = createCloudHandler({
+        name: spec.name,
+        namespace: 'clusters',
+        description: 'Cloud Connect',
+        method: spec.method,
+        path: '/api/v1/cloud-connected/clusters/{id}',
+      }, {
+        getCloudClient: () => ({
+          baseUrl: 'https://api.elastic-cloud.com',
+          request: async () => { throw new Error('cloud connect must use requestWithMeta') },
+          requestWithMeta: async () => ({ body: { id: 'c1', name: 'prod' }, etag: '"abc"' }),
+          _testSetFetch: () => {},
+        } as unknown as CloudClient),
+        buildCloudRequestParams: () => ({ method: spec.method, path: '/api/v1/cloud-connected/clusters/c1' }),
+      })
+      const result = await handler(parsed())
+      assert.deepEqual(result, { id: 'c1', name: 'prod', etag: '"abc"' })
+    }
+  })
+
+  it('leaves other Cloud command bodies unchanged when an ETag is available', async () => {
+    const handler = createCloudHandler(listDef(), {
+      getCloudClient: () => ({
+        baseUrl: 'https://api.elastic-cloud.com',
+        request: async () => ({ items: [{ id: 'd1' }] }),
+        requestWithMeta: async () => { throw new Error('list must use request') },
+        _testSetFetch: () => {},
+      } as unknown as CloudClient),
+      buildCloudRequestParams: () => ({ method: 'GET', path: '/api/v1/deployments' }),
+    })
+    const result = await handler(parsed())
+    assert.deepEqual(result, { items: [{ id: 'd1' }] })
   })
 
   it('adds Cloud API key hint on 401', async () => {

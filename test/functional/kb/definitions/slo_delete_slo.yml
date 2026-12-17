@@ -1,7 +1,7 @@
 # Copyright Elasticsearch B.V. and contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Kibana SLO API: create an SLO then batch-delete its instance rollup/summary data in the default space.
+# Kibana SLO API: create an SLO then delete it in the default space.
 ---
 requires:
   serverless: true
@@ -10,11 +10,11 @@ requires:
 ---
 setup:
   - do:
-      slo.create_slo_op:
+      slo.create_slo:
         space_id: default
         body:
-          id: cli-ft-delete-slo-instances
-          name: CLI FT Delete SLO Instances
+          id: cli-ft-delete-slo
+          name: CLI FT Delete SLO
           description: Created by functional test
           indicator:
             type: sli.kql.custom
@@ -32,16 +32,13 @@ setup:
 ---
 teardown:
   - do:
-      slo.delete_slo_op:
+      slo.delete_slo:
         space_id: default
-        slo_id: cli-ft-delete-slo-instances
+        id: cli-ft-delete-slo
         ignore: [404]
 ---
-"slo delete-slo-instances-op":
+"slo delete-slo":
   - do:
-      slo.delete_slo_instances_op:
+      slo.delete_slo:
         space_id: default
-        body:
-          list:
-            - sloId: cli-ft-delete-slo-instances
-              instanceId: cli-ft-delete-slo-instances
+        id: cli-ft-delete-slo

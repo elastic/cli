@@ -40,6 +40,8 @@ ELASTIC_NO_BANNER         1 hides the startup logo
 NO_COLOR                  set (any value) disables ANSI colors on all output (same as --no-color)
 FORCE_COLOR               set (any value except "0") forces ANSI colors on, even when piped
 ELASTIC_CLOUD_ADMIN_API   Override the Cloud admin API base URL
+CLAUDECODE                Set by Claude Code; CLI writes a plugin hint on stderr (skipped with --json)
+CLAUDE_CODE_CHILD_SESSION Set by Claude Code child sessions; same plugin hint as CLAUDECODE
 
 Color flags
 
