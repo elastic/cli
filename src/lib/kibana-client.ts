@@ -154,6 +154,14 @@ export class KibanaClient {
    * @throws {ConnectionError} when the request never reached the server
    */
   async request (params: KibanaRequestParams, responseType?: KibanaResponseType): Promise<unknown> {
+    // shortcut: stopgap until #837 rejects /s/<space> in configured URLs outright.
+    const urlSpace = /\/s\/[^/]+$/.exec(new URL(this.baseUrl).pathname.replace(/\/+$/, ''))?.[0]
+    if (urlSpace != null && params.path.startsWith('/s/')) {
+      throw Object.assign(
+        new Error(`The configured Kibana URL already selects a space (${urlSpace}); remove it from the URL to use --space-id`),
+        { code: 'input_error' }
+      )
+    }
     let url = buildUrl(this.baseUrl, params.path, params.querystring, true)
     const origin = new URL(this.baseUrl).origin
 

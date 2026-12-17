@@ -70,7 +70,7 @@ export interface SchemaArgDefinition {
 }
 
 /** Valid routing destinations for a parameter. */
-export type FoundIn = 'path' | 'query' | 'body' | 'header'
+export type FoundIn = 'path' | 'query' | 'body' | 'header' | 'space'
 
 /**
  * A bidirectional mapping between kebab-case CLI flag names and original schema keys.

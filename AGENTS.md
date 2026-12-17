@@ -102,7 +102,7 @@ All requirements below are non-negotiable and enforced at review time.
 
 ### Mutations and Side Effects
 
-- **`--dry-run`**: Every command that mutates state or makes a network call MUST support `--dry-run`. In dry-run mode: validate all inputs, print the resolved request payload, exit 0 without executing.
+- **`--dry-run`**: Every command that mutates state or makes a network call MUST support `--dry-run`. In dry-run mode: validate inputs against the schema, exit 0 without executing. Checks done while building the request (e.g. path-segment or space-ID rejection) are not run.
 - **Local commands that gain network I/O**: When a change makes a previously local-only command contact a service (including best-effort lookups), verify: all input is validated before any request; the request is time-bounded (`AbortSignal.timeout`, covering the body read); plaintext `http://` to non-loopback hosts calls `warnIfPlaintext`; the command still succeeds when the service is unreachable. Such best-effort lookups, which exist only for convenience and are skipped silently on failure, are exempt from the `--dry-run` rule above.
 
 ### Credentials and Configuration
@@ -112,7 +112,7 @@ All requirements below are non-negotiable and enforced at review time.
 
 ### Transport Abstraction
 
-- **Hide routing metadata**: `x-found-in: path | query | body` is an implementation detail. It MUST NOT appear in help text, schema output, or error messages.
+- **Hide routing metadata**: `x-found-in: path | query | body | header | space` is an implementation detail. It MUST NOT appear in help text, schema output, or error messages.
 - **Validate path parameter coverage**: If a schema field has `x-found-in: "path"` but the URL template has no matching placeholder, the system MUST fail fast at registration time.
 
 ### Cross-Platform Compatibility
@@ -196,6 +196,8 @@ After every implementation change:
 When constructing URLs, sending credentials, or making HTTP requests:
 
 - **Encode path parameters**: Use `encodeURIComponent()` or an equivalent wrapper. Never bare `String(value)`.
+- **Validate IDs the server parses itself**: Encoding is not enough when the server matches a segment with its own grammar (e.g. Kibana's `/s/<space>` prefix). Reject non-matching values with `input_error` instead of sending a request that silently targets the wrong resource.
+- **Match URL parts on the parsed URL**: Inspect `new URL(...).pathname` (normalized, trailing slashes trimmed), never regex the raw URL string, which confuses hostnames with path segments and misses `.` segments.
 - **Validate URL schemes**: Reject anything other than `http://` or `https://`. Warn on plaintext `http://` for non-localhost targets.
 - **Audit before copying**: If replicating URL-building logic from another file, check it for encoding and validation gaps.
 - **Set `redirect: 'error'`** (or `'manual'`) on every `fetch` call that sends credentials. Never rely on the default `'follow'`.
