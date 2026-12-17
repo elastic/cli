@@ -107,17 +107,14 @@ function checkDuplicates (defs: CloudApiDefinition[], namespace: string): void {
   }
 }
 
-const CLOUD_CONNECT_DISCONNECT_WARNING =
-  'Disconnecting permanently deletes AutoOps metrics for this cluster.'
-
-function leafIntent (def: CloudApiDefinition): CommandIntent {
-  if (def.method === 'DELETE' && def.path.startsWith('/api/v1/cloud-connected/clusters/')) {
-    return { destructive: def.destructive, warning: CLOUD_CONNECT_DISCONNECT_WARNING }
+function leafIntent (def: CloudApiDefinition, descriptionOnDelete: boolean): CommandIntent {
+  if (descriptionOnDelete && def.method === 'DELETE' && def.description.length > 0) {
+    return { destructive: def.destructive, warning: def.description }
   }
   return { destructive: def.destructive }
 }
 
-function buildFlatLeaf (def: CloudApiDefinition): OpaqueCommandHandle {
+function buildFlatLeaf (def: CloudApiDefinition, descriptionOnDelete: boolean): OpaqueCommandHandle {
   const schema = buildCloudJsonSchema(def)
   return defineCommand({
     name: def.name,
@@ -125,7 +122,7 @@ function buildFlatLeaf (def: CloudApiDefinition): OpaqueCommandHandle {
     input: schema,
     readOnly: def.method === 'GET',
     handler: createCloudHandler(def),
-    intent: leafIntent(def),
+    intent: leafIntent(def, descriptionOnDelete),
   })
 }
 
@@ -138,12 +135,13 @@ function buildFlatNamespaceGroups (
   defsByNamespace: Map<string, CloudApiDefinition[]>,
   descriptionPrefix: string,
   renames: ReadonlyMap<string, string> = new Map(),
+  descriptionOnDelete: boolean = false,
 ): OpaqueCommandHandle[] {
   const handles: OpaqueCommandHandle[] = []
   for (const [namespace, defs] of defsByNamespace) {
     const displayName = renames.get(namespace) ?? namespace
     checkDuplicates(defs, displayName)
-    const leaves = defs.map(buildFlatLeaf)
+    const leaves = defs.map((def) => buildFlatLeaf(def, descriptionOnDelete))
     handles.push(
       defineGroup({ name: displayName, description: `${descriptionPrefix} ${displayName} commands` }, ...leaves),
     )
@@ -360,7 +358,7 @@ export async function registerCloudCommands (
     ),
     defineGroup(
       { name: 'connected', description: 'Elastic Cloud Connect clusters, organizations, and API keys' },
-      ...buildFlatNamespaceGroups(connected, 'Cloud Connect'),
+      ...buildFlatNamespaceGroups(connected, 'Cloud Connect', new Map(), true),
     ),
   )
 }
