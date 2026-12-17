@@ -986,7 +986,8 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     if ((config.intent?.destructive === true || config.intent?.requiresConfirmation === true) && allRaw['yes'] !== true) {
       await confirmDestructive(cmd, jsonFormat, jsonFormat === true ? warning : undefined)
     }
-    if (config.deprecated != null && config.deprecated !== '') {
+    // Same rule as intent warnings: keep noninteractive --json stderr parseable.
+    if (config.deprecated != null && config.deprecated !== '' && (jsonFormat !== true || tty)) {
       writeErr(cmd, `Warning: ${config.name} is deprecated: ${config.deprecated}.\n`)
     }
 

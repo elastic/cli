@@ -16,7 +16,7 @@ import type {
   OpaqueCommandHandle,
 } from '../src/factory-core.ts'
 import { defineGroup, isCommandAllowed, hideBlockedCommands, configureJsonHelp } from '../src/factory-core.ts'
-import { defineCommand, _testSetStdinReader } from '../src/factory.ts'
+import { defineCommand, _testSetStdinReader, _testSetIsTTY } from '../src/factory.ts'
 import { setResolvedConfig, _testResetConfig } from '../src/config/store.ts'
 import { YamlResponse } from '../src/lib/yaml-response.ts'
 import { formatTextResponse } from '../src/output.ts'
@@ -2919,6 +2919,40 @@ describe('text output rendering', () => {
       })
       const { stderr } = await invokeCapturingStreams(cmd, [], [])
       assert.match(stderr, /Warning: old is deprecated: since 8\.11\.0\./)
+    })
+
+    it('suppresses the plain warning for noninteractive --json invocations', async () => {
+      const cmd = defineCommand({
+        name: 'old',
+        description: 'Do things',
+        deprecated: 'since 8.11.0',
+        handler: () => ({ error: { code: 'input_error', message: 'nope' } }),
+      })
+      const restore = _testSetIsTTY(false)
+      try {
+        const { stderr } = await invokeCapturingStreams(cmd, ['--json'], [])
+        assert.equal(stderr.includes('deprecated'), false, `unexpected warning in stderr: ${stderr}`)
+        const parsed = JSON.parse(stderr) as { error: { code: string, message: string } }
+        assert.equal(parsed.error.code, 'input_error')
+      } finally {
+        restore()
+      }
+    })
+
+    it('keeps the warning under interactive --json invocations', async () => {
+      const cmd = defineCommand({
+        name: 'old',
+        description: 'Do things',
+        deprecated: 'since 8.11.0',
+        handler: () => ({ ok: true }),
+      })
+      const restore = _testSetIsTTY(true)
+      try {
+        const { stderr } = await invokeCapturingStreams(cmd, ['--json'], [])
+        assert.match(stderr, /Warning: old is deprecated: since 8\.11\.0\./)
+      } finally {
+        restore()
+      }
     })
 
     it('marks deprecated flags in help output', async () => {
