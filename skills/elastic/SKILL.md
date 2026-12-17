@@ -17,6 +17,25 @@ Prefer `--json` on every command. Discover inputs with `--help --json` or `elast
 
 Target a context with `--use-context <name>`. Never pass API keys, passwords, or tokens as flags. They belong in the config file or environment variables.
 
+To start from no configuration, create `~/.elasticrc.yml` with an environment-backed credential (or pass a different path with `--config-file` or `ELASTIC_CLI_CONFIG_FILE`):
+
+```yaml
+current_context: default
+contexts:
+  default:
+    elasticsearch:
+      url: http://localhost:9200
+      auth:
+        api_key: $(env:ELASTIC_API_KEY)
+```
+
+Then export the key and run a read command to verify the connection:
+
+```bash
+export ELASTIC_API_KEY=...
+elastic es info --json
+```
+
 ## Environment
 
 - `ELASTIC_CLI_CONFIG_FILE`: config file path override
