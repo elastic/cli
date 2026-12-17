@@ -179,6 +179,42 @@ describe('elastic status -- command', () => {
     }
   })
 
+  it('keeps non-TTY output plain even when FORCE_COLOR is set', async () => {
+    await writeConfig([
+      'current_context: local',
+      'contexts:',
+      '  local:',
+      '    elasticsearch:',
+      '      url: http://localhost:9200',
+      '      auth: { api_key: k }',
+    ].join('\n'))
+    const restore = _testSetFetch(mockFetch((url) => {
+      if (url.includes('_cluster/health')) return new Response(SAMPLE_HEALTH, { status: 200 })
+      return new Response('not configured', { status: 500 })
+    }))
+    const origIsTTY = process.stdout.isTTY
+    const origNoColor = process.env.NO_COLOR
+    const origForceColor = process.env.FORCE_COLOR
+    Object.defineProperty(process.stdout, 'isTTY', { value: false, configurable: true, writable: true })
+    delete process.env.NO_COLOR
+    process.env.FORCE_COLOR = '1'
+    try {
+      const out = await captured(async () => {
+        const prog = makeProgram()
+        await prog.parseAsync(['--config-file', configPath, 'status'], { from: 'user' })
+      })
+      assert.ok(out.stdout.includes('ok  green (3 nodes)'), `expected plain marker, got: ${out.stdout}`)
+      assert.ok(!out.stdout.includes('✓'), `unexpected glyph, got: ${out.stdout}`)
+    } finally {
+      Object.defineProperty(process.stdout, 'isTTY', { value: origIsTTY, configurable: true, writable: true })
+      if (origNoColor === undefined) delete process.env.NO_COLOR
+      else process.env.NO_COLOR = origNoColor
+      if (origForceColor === undefined) delete process.env.FORCE_COLOR
+      else process.env.FORCE_COLOR = origForceColor
+      restore()
+    }
+  })
+
   it('renders plain words with --no-color on a TTY', async () => {
     await writeConfig([
       'current_context: local',
