@@ -25,6 +25,7 @@ import { checkElasticsearch, checkKibana, checkCloud } from './checks.ts'
 import type { EsCheck, KbCheck, CloudCheck } from './checks.ts'
 import { formatStatusText } from './format.ts'
 import type { StatusResult } from './types.ts'
+import { colorsEnabled } from '../lib/colors.ts'
 import { configLoadErrorCode } from '../help/catalog.ts'
 
 /**
@@ -135,6 +136,12 @@ export function registerStatusCommand (): OpaqueCommandHandle {
     name: 'status',
     description: 'Verify connectivity and authentication for the active context',
     handler: statusHandler,
-    formatOutput: (result) => formatStatusText(result as unknown as StatusResult),
+    formatOutput: (result, parsed) => {
+      const isTTY = process.stdout.isTTY === true
+      const flagOff = parsed.options['color'] === false
+      // Piped output stays plain regardless of FORCE_COLOR; colors only apply on a TTY.
+      const plain = !isTTY || flagOff || !colorsEnabled(isTTY)
+      return formatStatusText(result as unknown as StatusResult, { plain })
+    },
   })
 }
