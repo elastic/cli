@@ -4,16 +4,20 @@
  */
 
 import { Command } from 'commander'
+import type { OptionValues } from 'commander'
 import { readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import assert from 'node:assert/strict'
 import { getResolvedConfig } from './config/store.ts'
 import { extractSchemaArgs, validateSchemaArgs } from './lib/json-schema-args.ts'
+import { isPlainObject } from './lib/type-guards.ts'
 import type { SchemaArgDefinition } from './lib/json-schema-args.ts'
-import type { renderText as _RT, formatHandlerError as _FHE } from './output.ts'
 import { pickFields, parseFieldList, applyTemplate, TemplateAgainstPrimitiveError } from './lib/output-transform.ts'
 import { validateName, hasGlobalJsonFlag, configureErrorOutput, commandPath, isCommandAllowed, stripTransportMeta } from './factory-core.ts'
-import type { OpaqueCommandHandle, JsonValue, CommandConfig, ParsedResult } from './factory-core.ts'
+import type { AvailabilityTarget } from './lib/availability.ts'
+import { filterSchemaByAvailability } from './lib/availability.ts'
+import type { OpaqueCommandHandle, JsonValue, CommandConfig, ParsedResult, OptionDefinition, HandlerResult } from './factory-core.ts'
+import type { CommandPolicy } from './config/types.ts'
 import { RawJsonValue } from './factory-core.ts'
 import { YamlResponse } from './lib/yaml-response.ts'
 
@@ -40,10 +44,10 @@ export {
   configureErrorOutput,
 } from './factory-core.ts'
 
-let _outputMod: Promise<{ renderText: typeof _RT; formatHandlerError: typeof _FHE }> | null = null
+let _outputMod: Promise<typeof import('./output.ts')> | null = null
 function getOutput () {
-  if (_outputMod == null) _outputMod = import('./output.js') as unknown as typeof _outputMod
-  return _outputMod!
+  _outputMod ??= import('./output.js')
+  return _outputMod
 }
 
 /**
@@ -102,6 +106,17 @@ export function _testSetConfirmReader (fn: () => Promise<boolean>): () => void {
   return () => { confirmReader = prev }
 }
 
+/** Error envelope for a prompt that cannot run without a TTY. Message lists the flags that replace it. */
+export function ttyRequiredError (flags: readonly string[]): { error: { code: string; message: string } } {
+  const named = flags.map((f) => f.startsWith('--') ? f : `--${f}`).join(', ')
+  return {
+    error: {
+      code: 'confirmation_required',
+      message: `Pass ${named} (not a TTY).`,
+    },
+  }
+}
+
 /** Prompts the user on stderr and reads one line from stdin to confirm a destructive action. */
 async function promptConfirm (): Promise<boolean> {
   if (confirmReader != null) return confirmReader()
@@ -117,6 +132,11 @@ async function promptConfirm (): Promise<boolean> {
 /** converts a kebab-case option name to camelCase to match Commander's opts() keys */
 function camelCase (s: string): string {
   return s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
+}
+
+/** converts a Commander opts() key back to its kebab-case option name; inverse of {@link camelCase} */
+function kebabCase (s: string): string {
+  return s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 }
 
 /**
@@ -164,6 +184,27 @@ function coerceToArray (raw: string): unknown[] {
     return Array.isArray(parsed) ? parsed : [parsed]
   } catch {
     return [raw]
+  }
+}
+
+/** String query params that also accept a list, e.g. Kibana cases `tags`: `anyOf: [string, string[]]`. */
+function isValueOrListQueryArg (arg: SchemaArgDefinition): boolean {
+  return arg.type === 'string' && arg.acceptsArrayForm === true && arg.foundIn === 'query'
+}
+
+/**
+ * Accumulates value-or-list query flags into a JSON array string. A JSON array of strings adds its
+ * items; any other value is added as one raw string (`2024`, `a,b` and `{}` stay text).
+ */
+function queryListAccumulator (cmd: Command, attrName: string): (value: string, previous: string | undefined) => string {
+  return (value: string, previous: string | undefined): string => {
+    let items = [value]
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) items = parsed
+    } catch { /* not JSON; keep the raw value */ }
+    const seen: string[] = previous != null && cmd.getOptionValueSource(attrName) === 'cli' ? JSON.parse(previous) : []
+    return JSON.stringify([...seen, ...items])
   }
 }
 
@@ -218,6 +259,10 @@ function validateOptions (options: import('./factory-core.ts').OptionDefinition[
     if (seenLong.has(opt.long)) throw new Error(`duplicate option long name: --${opt.long}`)
     seenLong.add(opt.long)
     if (opt.long === 'dry-run') throw new Error('option --dry-run is reserved')
+    if (opt.long === 'no-validate') throw new Error('option --no-validate is reserved')
+    // Commander stores the negated --no-validate flag under the synthetic 'validate' key;
+    // reserve it so an author-defined 'validate' option cannot collide with that slot.
+    if (opt.long === 'validate') throw new Error('option --validate is reserved')
     if (opt.short !== undefined) {
       if (seenShort.has(opt.short)) throw new Error(`duplicate option short alias: -${opt.short}`)
       seenShort.add(opt.short)
@@ -253,13 +298,15 @@ function isJsonSchemaInput (input: unknown): input is Record<string, unknown> {
 function configureHelpWithSchema (
   cmd: OpaqueCommandHandle,
   inputSchema: Record<string, unknown> | undefined,
+  target?: AvailabilityTarget,
 ): void {
   const origHelp = cmd.createHelp()
   cmd.configureHelp({
     formatHelp: (thisCmd, helper) => {
       if (hasGlobalJsonFlag(thisCmd)) {
-        const jsonSchema = inputSchema != null
-          ? stripTransportMeta(inputSchema as JsonValue)
+        const filteredSchema = inputSchema != null ? filterSchemaByAvailability(inputSchema, target) : undefined
+        const jsonSchema = filteredSchema != null
+          ? stripTransportMeta(filteredSchema as JsonValue)
           : undefined
         return jsonSchema != null ? JSON.stringify(jsonSchema) + '\n' : ''
       }
@@ -315,6 +362,14 @@ function writeErr (cmd: OpaqueCommandHandle, str: string): void {
   write(str)
 }
 
+/**
+ * Writes a failure to stderr as `{"error": {...}}` under `--json`, or `Error: <message>`
+ * otherwise. Exit/throw semantics differ per call site, so they stay with the caller.
+ */
+function emitError (cmd: OpaqueCommandHandle, jsonFormat: unknown, error: { code: string, message: string, [extra: string]: unknown }): void {
+  writeErr(cmd, jsonFormat === true ? JSON.stringify({ error }) + '\n' : `Error: ${error.message}\n`)
+}
+
 function isErrorResult (value: JsonValue): boolean {
   return (
     typeof value === 'object' &&
@@ -336,6 +391,389 @@ function coerceNumber (val: string): number | undefined {
   if (val.trim() === '') return undefined
   const n = Number(val)
   return isNaN(n) ? undefined : n
+}
+
+/** Coerces a `--<flag>` value to a number, failing through Commander when it is not numeric. */
+function parseNum (cmd: Command, flag: string, val: string): number {
+  const n = coerceNumber(val)
+  if (n === undefined) cmd.error(`option --${flag}: expected a number, got: ${val}`)
+  return n!
+}
+
+/** Maps Commander's camelCase opts back to the kebab-case keys handlers read from `parsed.options`. */
+function collectOptions (optDefs: OptionDefinition[], allRaw: OptionValues): Record<string, string | number | boolean> {
+  const options: Record<string, string | number | boolean> = {}
+
+  for (const opt of optDefs) {
+    const rawKey = camelCase(opt.long)
+    const rawVal = allRaw[rawKey]
+    if (opt.type === 'boolean') {
+      options[opt.long] = rawVal === true
+    } else if (rawVal !== undefined) {
+      // number coercion already done by parseArg; string values passed through as-is
+      options[opt.long] = rawVal as string | number
+    }
+  }
+
+  // 'validate' is Commander's synthetic affirmative for --no-validate; prevent it from
+  // leaking into user-facing parsed.options (noValidate is the negation key, also excluded)
+  const noValidateKeys = new Set(['noValidate', 'validate'])
+  const declaredKeys = new Set(optDefs.map((o) => camelCase(o.long)))
+  for (const [camelKey, val] of Object.entries(allRaw)) {
+    if (!declaredKeys.has(camelKey) && !noValidateKeys.has(camelKey) && (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean')) {
+      options[kebabCase(camelKey)] = val
+    }
+  }
+
+  return options
+}
+
+/** Reads JSON input from `--input-file` or piped stdin, then applies the command's `inputTransform`. */
+function readInput (cmd: Command, config: CommandConfig): unknown {
+  let inputValue: unknown
+  const filePath = cmd.getOptionValue('inputFile') as string | undefined
+  if (filePath !== undefined) {
+    let fileContent: string
+    if (filePath === '-') {
+      fileContent = stdinReader()
+    } else {
+      try {
+        fileContent = readFileSync(filePath, 'utf-8')
+      } catch {
+        return cmd.error(`--input-file: file not found: ${filePath}`)
+      }
+    }
+    inputValue = parseJsonContent(fileContent, '--input-file', cmd)
+  } else if (!process.stdin.isTTY) {
+    // EAGAIN / EBADF can occur in IDE terminals (Cursor, VS Code integrated
+    // terminal) and some CI environments where stdin is set to non-blocking
+    // mode but no data is piped. Treat these as "no stdin data" rather than
+    // crashing with an unhandled exception.
+    let raw: string
+    try {
+      raw = stdinReader()
+    } catch (err: unknown) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code === 'EAGAIN' || code === 'EBADF') {
+        raw = ''
+      } else {
+        throw err
+      }
+    }
+    if (raw.trim().length > 0) {
+      inputValue = parseJsonContent(raw, 'stdin', cmd)
+    }
+  }
+  if (config.inputTransform != null && inputValue !== undefined) {
+    inputValue = config.inputTransform(inputValue)
+  }
+  return inputValue
+}
+
+interface MergedInput {
+  input: unknown
+  rawBodyValues: Record<string, RawJsonValue>
+  sortParsedKeys: Set<string>
+  /** The command's positional fills input fields, so a JSON root that is not an object is rejected, null included. */
+  strictRoot: boolean
+}
+
+/** Merges schema-derived CLI flag values over the JSON input; flags win. */
+function mergeFlagsIntoInput (
+  cmd: Command, jsonInput: unknown, schemaArgs: SchemaArgDefinition[], allRaw: OptionValues,
+  positionalArg?: CommandConfig['positionalArg'],
+  repeatableQueryLists = false,
+): MergedInput {
+  let inputValue = jsonInput
+  const rawBodyValues: Record<string, RawJsonValue> = {}
+  const sortParsedKeys = new Set<string>()
+
+  // collect CLI arg values and merge over JSON input
+  const cliInput: Record<string, unknown> = {}
+  for (const arg of schemaArgs) {
+    // Commander stores kebab-case flags as camelCase keys in opts()
+    const camelKey = camelCase(arg.cliFlag)
+    const raw = allRaw[camelKey]
+    if (raw === undefined) continue
+    // boolean coercion: --flag (no value) -> true, --flag false -> false
+    if (arg.type === 'boolean') {
+      cliInput[arg.schemaKey] = raw !== 'false'
+    } else if (repeatableQueryLists && isValueOrListQueryArg(arg)) {
+      const items = JSON.parse(raw as string) as string[]
+      cliInput[arg.schemaKey] = items.length === 1 ? items[0] : items
+    } else if (arg.type === 'array') {
+      try {
+        const parsed = JSON.parse(raw as string)
+        cliInput[arg.schemaKey] = Array.isArray(parsed) ? parsed : [parsed]
+      } catch {
+        cliInput[arg.schemaKey] = [raw]
+      }
+      const value = cliInput[arg.schemaKey]
+      if (arg.foundIn === 'body' || arg.foundIn === undefined) {
+        rawBodyValues[arg.schemaKey] = new RawJsonValue(JSON.stringify(value), value)
+      }
+    } else if (arg.type === 'object') {
+      const text = raw as string
+      // Sort stays on field:direction syntax unless the value is already JSON.
+      if (
+        arg.parseStyle === 'sort-pairs' &&
+        arg.foundIn === 'body' &&
+        !/^\s*[{[]/.test(text)
+      ) {
+        cliInput[arg.schemaKey] = parseSortPairs(text)
+        sortParsedKeys.add(arg.schemaKey)
+      } else {
+        try {
+          const parsed = JSON.parse(text)
+          cliInput[arg.schemaKey] = parsed
+          if (arg.foundIn === 'body' || arg.foundIn === undefined) {
+            rawBodyValues[arg.schemaKey] = new RawJsonValue(text, parsed)
+          }
+        } catch {
+          // Typeless properties, and object-or-string unions, accept a plain
+          // string. A value that starts like JSON still has to parse, so
+          // malformed objects do not ship.
+          if (arg.plainStringOk === true && arg.acceptsArrayForm === true && text.includes(',')) {
+            cliInput[arg.schemaKey] = text.split(',').map((s) => s.trim()).filter((s) => s.length > 0)
+          } else if (arg.plainStringOk === true && !/^\s*[{["]/.test(text)) {
+            cliInput[arg.schemaKey] = text
+          } else {
+            parseJsonContent(text, `--${arg.cliFlag}`, cmd)
+          }
+        }
+      }
+    } else if (
+      arg.parseStyle === 'sort-pairs' &&
+      arg.foundIn === 'body' &&
+      typeof raw === 'string'
+    ) {
+      // ES `Sort` body fields: the help text advertises `<field>:<direction>` pairs
+      // (the URL query grammar), but in the request body ES expects
+      // `[{"field": "direction"}, ...]`. Parse the colon syntax into that shape.
+      cliInput[arg.schemaKey] = parseSortPairs(raw)
+      sortParsedKeys.add(arg.schemaKey)
+    } else if (
+      arg.type === 'string' &&
+      arg.acceptsArrayForm === true &&
+      arg.foundIn === 'body' &&
+      typeof raw === 'string' &&
+      raw.includes(',')
+    ) {
+      // JSON bodies need an array for `anyOf(T, array(T))` fields like `fields`; ES
+      // does not split CSV strings inside bodies (it only does so in path and query).
+      // Users whose individual field values contain literal commas can pass a
+      // pre-built JSON array via `--input-file` instead.
+      cliInput[arg.schemaKey] = raw.split(',').map((s) => s.trim()).filter((s) => s.length > 0)
+    } else {
+      // string, number (already coerced by parseArg), enum
+      cliInput[arg.schemaKey] = raw
+    }
+  }
+
+  // A positional that fills input fields (inputKey or toInput) stands in for their flags: it wins over JSON input
+  // like a flag, and giving it with the flag of a field it fills is an error rather than a silent precedence.
+  const positionalInput = cmd.processedArgs[0] as string | undefined
+  const fromPositional = positionalInput === undefined
+    ? undefined
+    : positionalArg?.toInput != null
+      ? positionalArg.toInput(positionalInput)
+      : positionalArg?.inputKey != null ? { [positionalArg.inputKey]: positionalInput } : undefined
+  for (const key of Object.keys(fromPositional ?? {})) {
+    if (key in cliInput) {
+      const flag = schemaArgs.find((a) => a.schemaKey === key)?.cliFlag ?? key
+      return cmd.error(`pass ${positionalArg!.name} either as an argument or as --${flag}, not both`)
+    }
+  }
+  Object.assign(cliInput, fromPositional)
+
+  // For those commands, a root that is not an object (null, 42, [], ...) stays as given so validation rejects it;
+  // merging would turn it into an object that passes and sends a request. Other commands keep merging into any
+  // root, as they always have.
+  const strictRoot = positionalArg?.toInput != null || positionalArg?.inputKey != null
+  if (Object.keys(cliInput).length > 0 && (!strictRoot || inputValue === undefined || isPlainObject(inputValue))) {
+    inputValue = { ...(inputValue as Record<string, unknown> ?? {}), ...cliInput }
+  }
+
+  // always validate against the schema, even when no input was provided,
+  // so that missing required fields are caught by AJV
+  if (inputValue === undefined) inputValue = {}
+
+  return { input: inputValue, rawBodyValues, sortParsedKeys, strictRoot }
+}
+
+/** Fails the invocation when the config's command policy blocks this command. */
+function enforceCommandPolicy (cmd: Command, policy: CommandPolicy | undefined, jsonFormat: unknown): void {
+  if (policy == null) return
+  // commandPath returns e.g. "elastic elasticsearch search"; strip root program name and dot-join
+  const parts = commandPath(cmd).split(' ')
+  // if mounted under a root program (e.g. "elastic"), strip that first segment
+  const dotPath = (parts.length > 1 ? parts.slice(1) : parts).join('.')
+  if (!isCommandAllowed(dotPath, policy)) {
+    if (jsonFormat === true) {
+      emitError(cmd, jsonFormat, {
+        code: 'command_blocked',
+        message: `command "${dotPath}" is not allowed by the current policy`,
+      })
+      throw Object.assign(new Error('command_blocked'), { exitCode: 1 })
+    }
+    cmd.error(`command "${dotPath}" is not allowed by the current policy`)
+  }
+}
+
+/**
+ * Closes the input root (`additionalProperties: false`) unless the schema sets it already.
+ * Only the root is closed; nested values keep their existing validation. Properties that
+ * availability filtering removed from `schema` are re-added as `{}` because the ES builder
+ * still sends them, so they must stay accepted rather than become "unknown".
+ */
+function closeInputRoot (schema: Record<string, unknown>, fullInput: Record<string, unknown> | undefined): Record<string, unknown> {
+  if (schema['additionalProperties'] !== undefined) return schema
+  const props = { ...(schema['properties'] as Record<string, unknown> | undefined) }
+  for (const key of Object.keys((fullInput?.['properties'] as Record<string, unknown> | undefined) ?? {})) {
+    if (!(key in props)) props[key] = {}
+  }
+  return { ...schema, properties: props, additionalProperties: false }
+}
+
+/** Validates merged input with AJV and returns it with schema defaults applied; fails the invocation on errors. */
+async function validateAgainstSchema (
+  cmd: Command, schema: Record<string, unknown>, schemaArgs: SchemaArgDefinition[], merged: MergedInput, jsonFormat: unknown,
+  config: CommandConfig,
+): Promise<unknown> {
+  const { validateWithJsonSchema, formatValidationErrors } = await import('./lib/ajv-validate.js')
+
+  // Relax schema for sort-pairs and x-found-in: body object/array fields, regardless
+  // of input source (CLI flag, stdin, or --input-file):
+  // - sort-pairs: parsed to [{field: dir}] which won't match string schema
+  // - body object/array fields: full DSL (e.g. query, _source) may not match strict schema
+  // Fields with no x-found-in are validated strictly.
+  let validationSchema: Record<string, unknown> = schema
+  const relaxFields = schemaArgs.filter(
+    (a) =>
+      merged.sortParsedKeys.has(a.schemaKey) ||
+      (a.foundIn === 'body' && (a.type === 'object' || a.type === 'array'))
+  )
+  if (relaxFields.length > 0 && typeof schema['properties'] === 'object') {
+    const props = { ...(schema['properties'] as Record<string, unknown>) }
+    for (const f of relaxFields) {
+      if (f.schemaKey in props) {
+        // Accept any value for these relaxed fields
+        props[f.schemaKey] = {}
+      }
+    }
+    validationSchema = { ...schema, properties: props }
+  }
+
+  if (config.rejectUnknownKeys === true) validationSchema = closeInputRoot(validationSchema, config.input)
+
+  // validateWithJsonSchema reads null as "no input" (an empty config file parses to null), so a JSON null
+  // would pass a schema whose fields are all optional and silently drop the positional.
+  const result: ReturnType<typeof validateWithJsonSchema> = merged.strictRoot && merged.input === null
+    ? { success: false, errors: [{ code: 'type', path: '(root)', path_array: [], message: 'must be object' }] }
+    : validateWithJsonSchema(validationSchema, merged.input)
+
+  if (!result.success) {
+    if (jsonFormat === true) {
+      emitError(cmd, jsonFormat, {
+        code: 'input_validation_failed',
+        message: `Input validation failed with ${result.errors.length} issue(s)`,
+        // Emit path as an array of keys, not a dotted string
+        issues: result.errors.map(e => ({ code: e.code, path: e.path_array, message: e.message }))
+      })
+      // throw to prevent handler execution - mirrors cmd.error() behaviour
+      throw Object.assign(new Error('input_validation_failed'), { exitCode: 1 })
+    }
+    return cmd.error(`input validation failed:\n${formatValidationErrors(result.errors)}`)
+  }
+
+  return result.data
+}
+
+/** Prints the dry-run summary that replaces the handler call. */
+function writeDryRun (allRaw: OptionValues): void {
+  if (allRaw.json) {
+    const validationSkipped = allRaw['validate'] === false
+    process.stdout.write(JSON.stringify({ success: true, ...(validationSkipped ? { validationSkipped: true } : {}) }) + '\n')
+  } else {
+    const validationNote = allRaw['validate'] === false ? ' (validation skipped)' : ''
+    process.stdout.write(`dry run: inputs valid${validationNote}, no action performed\n`)
+  }
+}
+
+/** Prompts for confirmation of a destructive command run without `--yes`; fails the invocation unless confirmed. */
+async function confirmDestructive (cmd: Command, jsonFormat: unknown, warning?: string): Promise<void> {
+  const tty = isTTYFn()
+  if (!tty || !(await promptConfirm())) {
+    const base = tty ? 'Aborted.' : 'Pass --yes to confirm this destructive action.'
+    emitError(cmd, jsonFormat, {
+      code: 'confirmation_required',
+      message: warning != null ? `${base} ${warning}` : base,
+    })
+    throw Object.assign(new Error('confirmation_required'), { exitCode: 1 })
+  }
+}
+
+/** Writes the handler result: error envelope, `--output-fields` / `--output-template`, JSON, or text. */
+async function renderResult (
+  cmd: Command, config: CommandConfig, handlerResult: HandlerResult, parsed: ParsedResult, allRaw: OptionValues,
+): Promise<void> {
+  const jsonFormat = allRaw.json
+  const { renderText, formatHandlerError } = await getOutput()
+  assert(handlerResult !== undefined, `command ${JSON.stringify(config.name)}: handler must return a JsonValue`)
+
+  // A YAML body is printed verbatim by default; `--json` parses it into structured JSON that then
+  // flows through the normal field-selection / template / JSON-output pipeline below.
+  let result: JsonValue
+  if (handlerResult instanceof YamlResponse) {
+    if (jsonFormat !== true) {
+      const text = handlerResult.text
+      process.stdout.write(text.endsWith('\n') ? text : text + '\n')
+      return
+    }
+    const { parse: parseYaml } = await import('yaml')
+    try {
+      result = parseYaml(handlerResult.text) as JsonValue
+    } catch {
+      // Multi-doc manifests (k8s `---` separators) throw; keep the raw body so --json still exits 0.
+      result = handlerResult.text
+    }
+  } else {
+    result = handlerResult
+  }
+
+  if (isErrorResult(result)) {
+    if (jsonFormat === true) {
+      writeErr(cmd, JSON.stringify(result) + '\n')
+    } else {
+      writeErr(cmd, `Error: ${formatHandlerError(result)}\n`)
+    }
+    process.exitCode = 1
+  } else {
+    const fieldsRaw = allRaw.outputFields as string | undefined
+    const templateRaw = allRaw.outputTemplate as string | undefined
+    let output = result
+    if (fieldsRaw != null) {
+      output = pickFields(output, parseFieldList(fieldsRaw))
+    }
+    if (templateRaw != null) {
+      try {
+        process.stdout.write(applyTemplate(output, templateRaw))
+      } catch (err) {
+        if (err instanceof TemplateAgainstPrimitiveError) {
+          emitError(cmd, jsonFormat, { code: 'output_template_error', message: err.message })
+          process.exitCode = 1
+        } else {
+          throw err
+        }
+      }
+    } else if (jsonFormat === true) {
+      process.stdout.write(JSON.stringify(output) + '\n')
+    } else if (config.formatOutput !== undefined) {
+      process.stdout.write(await config.formatOutput(output, parsed))
+    } else {
+      process.stdout.write(renderText(output))
+    }
+  }
 }
 
 /**
@@ -418,12 +856,7 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       // <number> placeholder communicates type in help text; parseArg coerces and validates inline
       const flagWithArg = `${flag} <number>`
       const attrName = camelCase(opt.long)
-      const parseNum = (val: string): number => {
-        const n = coerceNumber(val)
-        if (n === undefined) cmd.error(`option --${opt.long}: expected a number, got: ${val}`)
-        return n!
-      }
-      register(flagWithArg, opt.description, singleValueGuard(cmd, attrName, `--${opt.long}`, parseNum), opt.defaultValue as number | undefined)
+      register(flagWithArg, opt.description, singleValueGuard(cmd, attrName, `--${opt.long}`, (val) => parseNum(cmd, opt.long, val)), opt.defaultValue as number | undefined)
     } else {
       // string options: accumulate repeated values with comma separation
       const attrName = camelCase(opt.long)
@@ -432,9 +865,11 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
   }
 
   // schema-derived CLI options (registered before --input-file so help text order is correct)
+  // Single filtered schema so flags, help, and runtime validation agree on availability.
+  const effectiveInput = isJsonSchemaInput(config.input) ? filterSchemaByAvailability(config.input, config.target) : undefined
   let schemaArgs: SchemaArgDefinition[] = []
   if (isJsonSchemaInput(config.input)) {
-    schemaArgs = extractSchemaArgs(config.input)
+    schemaArgs = extractSchemaArgs(effectiveInput, config.target)
     validateSchemaArgs(schemaArgs)
     for (const arg of schemaArgs) {
       const suffix = arg.required
@@ -449,12 +884,7 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
         cmd.option(`--${arg.cliFlag} [value]`, arg.description)
       } else if (arg.type === 'number') {
         const attrName = camelCase(arg.cliFlag)
-        const parseNum = (val: string): number => {
-          const n = coerceNumber(val)
-          if (n === undefined) cmd.error(`option --${arg.cliFlag}: expected a number, got: ${val}`)
-          return n!
-        }
-        cmd.option(`--${arg.cliFlag} <number>`, desc, singleValueGuard(cmd, attrName, `--${arg.cliFlag}`, parseNum))
+        cmd.option(`--${arg.cliFlag} <number>`, desc, singleValueGuard(cmd, attrName, `--${arg.cliFlag}`, (val) => parseNum(cmd, arg.cliFlag, val)))
       } else if (arg.type === 'object') {
         const attrName = camelCase(arg.cliFlag)
         cmd.option(`--${arg.cliFlag} <json>`, desc, singleValueGuard<string>(cmd, attrName, `--${arg.cliFlag}`))
@@ -464,6 +894,9 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       } else if (arg.type === 'enum') {
         const attrName = camelCase(arg.cliFlag)
         cmd.option(`--${arg.cliFlag} <value>`, desc, singleValueGuard<string>(cmd, attrName, `--${arg.cliFlag}`))
+      } else if (config.repeatableQueryLists === true && isValueOrListQueryArg(arg)) {
+        const attrName = camelCase(arg.cliFlag)
+        cmd.option(`--${arg.cliFlag} <string>`, desc, queryListAccumulator(cmd, attrName))
       } else {
         // string: accumulate repeated values with comma separation
         const attrName = camelCase(arg.cliFlag)
@@ -476,8 +909,8 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
   // take no input at all, so --input-file and --dry-run would be no-ops; hide
   // them (#378). Write commands keep --input-file even with an empty schema
   // because loose schemas pass the whole file through as the request body.
-  const inputIsEmptyObject = isJsonSchemaInput(config.input) &&
-    Object.keys((config.input as { properties?: Record<string, unknown> }).properties ?? {}).length === 0
+  const inputIsEmptyObject = isJsonSchemaInput(effectiveInput) &&
+    Object.keys((effectiveInput as { properties?: Record<string, unknown> }).properties ?? {}).length === 0
   const hideNoInputFlags = config.readOnly === true && inputIsEmptyObject
   if (isJsonSchemaInput(config.input) && !hideNoInputFlags) {
     cmd.option('--input-file <path>', 'path to a JSON file to use as command input')
@@ -487,12 +920,19 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
   if (!schemaClaimsDryRun && !hideNoInputFlags) {
     cmd.option('--dry-run', 'validate all inputs and exit without performing any action')
   }
+  if (isJsonSchemaInput(config.input) && !hideNoInputFlags) {
+    cmd.option('--no-validate', 'skip input validation and send the request as-is')
+  }
 
   if (config.intent?.destructive === true || config.intent?.requiresConfirmation === true) {
     cmd.option('--yes', 'confirm destructive action without prompting')
   }
 
-  configureHelpWithSchema(cmd, isJsonSchemaInput(config.input) ? config.input : undefined)
+  // Agents read `--help --json` to learn valid input, so it must show the closed root too.
+  const helpSchema = !isJsonSchemaInput(effectiveInput) ? undefined
+    : config.rejectUnknownKeys === true ? closeInputRoot(effectiveInput, config.input)
+      : effectiveInput
+  configureHelpWithSchema(cmd, helpSchema, config.target)
 
   Object.defineProperty(cmd, '_commandConfig', {
     value: { config, schemaArgs },
@@ -502,165 +942,18 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
 
   cmd.action(async () => {
     const allRaw = cmd.optsWithGlobals()
-    const options: Record<string, string | number | boolean> = {}
-
-    for (const opt of optDefs) {
-      const rawKey = camelCase(opt.long)
-      const rawVal = allRaw[rawKey]
-      if (opt.type === 'boolean') {
-        options[opt.long] = rawVal === true
-      } else if (rawVal !== undefined) {
-        // number coercion already done by parseArg; string values passed through as-is
-        options[opt.long] = rawVal as string | number
-      }
-    }
-
-    const declaredKeys = new Set(optDefs.map((o) => camelCase(o.long)))
-    for (const [camelKey, val] of Object.entries(allRaw)) {
-      if (!declaredKeys.has(camelKey) && (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean')) {
-        const kebabKey = camelKey.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
-        options[kebabKey] = val
-      }
-    }
-
     const jsonFormat = allRaw.json
-    let inputValue: unknown
-    const rawBodyValues: Record<string, RawJsonValue> = {}
-    const sortParsedKeys = new Set<string>()
-
-    if (isJsonSchemaInput(config.input)) {
-      const filePath = cmd.getOptionValue('inputFile') as string | undefined
-      if (filePath !== undefined) {
-        let fileContent: string
-        if (filePath === '-') {
-          fileContent = stdinReader()
-        } else {
-          try {
-            fileContent = readFileSync(filePath, 'utf-8')
-          } catch {
-            return cmd.error(`--input-file: file not found: ${filePath}`)
-          }
-        }
-        inputValue = parseJsonContent(fileContent, '--input-file', cmd)
-      } else if (!process.stdin.isTTY) {
-        // EAGAIN / EBADF can occur in IDE terminals (Cursor, VS Code integrated
-        // terminal) and some CI environments where stdin is set to non-blocking
-        // mode but no data is piped. Treat these as "no stdin data" rather than
-        // crashing with an unhandled exception.
-        let raw: string
-        try {
-          raw = stdinReader()
-        } catch (err: unknown) {
-          const code = (err as NodeJS.ErrnoException).code
-          if (code === 'EAGAIN' || code === 'EBADF') {
-            raw = ''
-          } else {
-            throw err
-          }
-        }
-        if (raw.trim().length > 0) {
-          inputValue = parseJsonContent(raw, 'stdin', cmd)
-        }
-      }
-      if (config.inputTransform != null && inputValue !== undefined) {
-        inputValue = config.inputTransform(inputValue)
-      }
-
-      // collect CLI arg values and merge over JSON input
-      const cliInput: Record<string, unknown> = {}
-      for (const arg of schemaArgs) {
-        // Commander stores kebab-case flags as camelCase keys in opts()
-        const camelKey = camelCase(arg.cliFlag)
-        const raw = allRaw[camelKey]
-        if (raw === undefined) continue
-        // boolean coercion: --flag (no value) -> true, --flag false -> false
-        if (arg.type === 'boolean') {
-          cliInput[arg.schemaKey] = raw !== 'false'
-        } else if (arg.type === 'array') {
-          try {
-            const parsed = JSON.parse(raw as string)
-            cliInput[arg.schemaKey] = Array.isArray(parsed) ? parsed : [parsed]
-          } catch {
-            cliInput[arg.schemaKey] = [raw]
-          }
-          const value = cliInput[arg.schemaKey]
-          if (arg.foundIn === 'body' || arg.foundIn === undefined) {
-            rawBodyValues[arg.schemaKey] = new RawJsonValue(JSON.stringify(value), value)
-          }
-        } else if (arg.type === 'object') {
-          try {
-            const parsed = JSON.parse(raw as string)
-            cliInput[arg.schemaKey] = parsed
-            if (arg.foundIn === 'body' || arg.foundIn === undefined) {
-              rawBodyValues[arg.schemaKey] = new RawJsonValue(raw as string, parsed)
-            }
-          } catch {
-            // If JSON parse fails, pass the raw value - handles schema-less fields
-            // that accept plain strings (e.g. connector update-error --error)
-            cliInput[arg.schemaKey] = raw
-          }
-        } else if (
-          arg.parseStyle === 'sort-pairs' &&
-          arg.foundIn === 'body' &&
-          typeof raw === 'string'
-        ) {
-          // ES `Sort` body fields: the help text advertises `<field>:<direction>` pairs
-          // (the URL query grammar), but in the request body ES expects
-          // `[{"field": "direction"}, ...]`. Parse the colon syntax into that shape.
-          cliInput[arg.schemaKey] = parseSortPairs(raw)
-          sortParsedKeys.add(arg.schemaKey)
-        } else if (
-          arg.type === 'string' &&
-          arg.acceptsArrayForm === true &&
-          arg.foundIn === 'body' &&
-          typeof raw === 'string' &&
-          raw.includes(',')
-        ) {
-          // JSON bodies need an array for `anyOf(T, array(T))` fields like `fields`; ES
-          // does not split CSV strings inside bodies (it only does so in path and query).
-          // Users whose individual field values contain literal commas can pass a
-          // pre-built JSON array via `--input-file` instead.
-          cliInput[arg.schemaKey] = raw.split(',').map((s) => s.trim()).filter((s) => s.length > 0)
-        } else {
-          // string, number (already coerced by parseArg), enum
-          cliInput[arg.schemaKey] = raw
-        }
-      }
-
-      if (Object.keys(cliInput).length > 0) {
-        inputValue = { ...(inputValue as Record<string, unknown> ?? {}), ...cliInput }
-      }
-
-      // always validate against the schema, even when no input was provided,
-      // so that missing required fields are caught by AJV
-      if (inputValue === undefined) inputValue = {}
-    }
+    const options = collectOptions(optDefs, allRaw)
+    const merged = isJsonSchemaInput(config.input)
+      ? mergeFlagsIntoInput(cmd, readInput(cmd, config), schemaArgs, allRaw, config.positionalArg, config.repeatableQueryLists === true)
+      : undefined
 
     const positionalValue = config.positionalArg != null
       ? (cmd.processedArgs[0] as string | undefined)
       : undefined
 
     const resolvedConfig = getResolvedConfig()
-
-    // enforce command policy before any other work
-    if (resolvedConfig?.commands != null) {
-      // commandPath returns e.g. "elastic elasticsearch search"; strip root program name and dot-join
-      const parts = commandPath(cmd).split(' ')
-      // if mounted under a root program (e.g. "elastic"), strip that first segment
-      const dotPath = (parts.length > 1 ? parts.slice(1) : parts).join('.')
-      if (!isCommandAllowed(dotPath, resolvedConfig.commands)) {
-        if (jsonFormat === true) {
-          writeErr(cmd, JSON.stringify({
-            error: {
-              code: 'command_blocked',
-              message: `command "${dotPath}" is not allowed by the current policy`,
-            },
-          }) + '\n')
-          throw Object.assign(new Error('command_blocked'), { exitCode: 1 })
-        }
-        return cmd.error(`command "${dotPath}" is not allowed by the current policy`)
-      }
-    }
+    enforceCommandPolicy(cmd, resolvedConfig?.commands, jsonFormat)
 
     const parsed: ParsedResult = {
       options,
@@ -668,155 +961,32 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       ...(positionalValue !== undefined ? { arg: positionalValue } : {})
     }
 
-    if (inputValue !== undefined) {
-      assert(isJsonSchemaInput(config.input), `command ${JSON.stringify(config.name)}: input must be a JSON Schema object`)
-
-      const { validateWithJsonSchema, formatValidationErrors } = await import('./lib/ajv-validate.js')
-
-      // Relax schema for sort-pairs and x-found-in: body object/array fields, regardless
-      // of input source (CLI flag, stdin, or --input-file):
-      // - sort-pairs: parsed to [{field: dir}] which won't match string schema
-      // - body object/array fields: full DSL (e.g. query, _source) may not match strict schema
-      // Fields with no x-found-in are validated strictly.
-      let validationSchema: Record<string, unknown> = config.input
-      const relaxFields = schemaArgs.filter(
-        (a) =>
-          sortParsedKeys.has(a.schemaKey) ||
-          (a.foundIn === 'body' && (a.type === 'object' || a.type === 'array'))
-      )
-      if (relaxFields.length > 0 && typeof config.input['properties'] === 'object') {
-        const props = { ...(config.input['properties'] as Record<string, unknown>) }
-        for (const f of relaxFields) {
-          if (f.schemaKey in props) {
-            // Accept any value for these relaxed fields
-            props[f.schemaKey] = {}
-          }
-        }
-        validationSchema = { ...config.input, properties: props }
-      }
-
-      const result = validateWithJsonSchema(validationSchema, inputValue)
-
-      if (result.success) {
-        parsed.input = result.data
-        if (Object.keys(rawBodyValues).length > 0) {
-          parsed.rawBodyValues = rawBodyValues
-        }
-      } else {
-        if (jsonFormat === true) {
-          writeErr(cmd, JSON.stringify({
-            error: {
-              code: 'input_validation_failed',
-              message: `Input validation failed with ${result.errors.length} issue(s)`,
-              // Emit path as array (like Zod) for API compatibility
-              issues: result.errors.map(e => ({ code: e.code, path: e.path_array, message: e.message }))
-            }
-          }) + '\n')
-          // throw to prevent handler execution - mirrors cmd.error() behaviour
-          throw Object.assign(new Error('input_validation_failed'), { exitCode: 1 })
-        }
-        return cmd.error(`input validation failed:\n${formatValidationErrors(result.errors)}`)
+    if (merged !== undefined) {
+      assert(effectiveInput !== undefined, `command ${JSON.stringify(config.name)}: input must be a JSON Schema object`)
+      // --no-validate skips schema validation and sends the input as-is (#530 escape
+      // hatch): neutralizes false rejections when the shipped schema is stricter than the
+      // target server (e.g. a new enum value or tightened type on a top-level scalar param).
+      const input = allRaw['validate'] !== false
+        ? await validateAgainstSchema(cmd, effectiveInput, schemaArgs, merged, jsonFormat, config)
+        : merged.input
+      parsed.input = input as Record<string, unknown>
+      if (Object.keys(merged.rawBodyValues).length > 0) {
+        parsed.rawBodyValues = merged.rawBodyValues
       }
     }
 
-    if (allRaw['dryRun'] === true) {
-      if (jsonFormat) {
-        process.stdout.write(JSON.stringify({ success: true }) + '\n')
-      } else {
-        process.stdout.write('dry run: inputs valid, no action performed\n')
-      }
-      return
+    if (allRaw['dryRun'] === true) return writeDryRun(allRaw)
+    const warning = config.intent?.warning
+    const tty = isTTYFn()
+    // --json errors are one JSON object on stderr. A plain warning line in front of that
+    // breaks callers that parse the whole stream.
+    if (warning != null && (jsonFormat !== true || tty)) process.stderr.write(`${warning}\n`)
+    // await only when a prompt is possible so callers of the synchronous parse() still reach the handler in the same tick
+    if ((config.intent?.destructive === true || config.intent?.requiresConfirmation === true) && allRaw['yes'] !== true) {
+      await confirmDestructive(cmd, jsonFormat, jsonFormat === true ? warning : undefined)
     }
-
-    if (config.intent?.destructive === true || config.intent?.requiresConfirmation === true) {
-      if (allRaw['yes'] !== true) {
-        if (isTTYFn()) {
-          const confirmed = await promptConfirm()
-          if (!confirmed) {
-            const errObj = { error: { code: 'confirmation_required', message: 'Aborted.' } }
-            if (jsonFormat === true) {
-              writeErr(cmd, JSON.stringify(errObj) + '\n')
-            } else {
-              writeErr(cmd, 'Error: Aborted.\n')
-            }
-            throw Object.assign(new Error('confirmation_required'), { exitCode: 1 })
-          }
-        } else {
-          const errObj = { error: { code: 'confirmation_required', message: 'Pass --yes to confirm this destructive action.' } }
-          if (jsonFormat === true) {
-            writeErr(cmd, JSON.stringify(errObj) + '\n')
-          } else {
-            writeErr(cmd, 'Error: Pass --yes to confirm this destructive action.\n')
-          }
-          throw Object.assign(new Error('confirmation_required'), { exitCode: 1 })
-        }
-      }
-    }
-
     const handlerResult = await config.handler(parsed)
-
-    const { renderText, formatHandlerError } = await getOutput()
-    assert(handlerResult !== undefined, `command ${JSON.stringify(config.name)}: handler must return a JsonValue`)
-
-    // A YAML body is printed verbatim by default; `--json` parses it into structured JSON that then
-    // flows through the normal field-selection / template / JSON-output pipeline below.
-    let result: JsonValue
-    if (handlerResult instanceof YamlResponse) {
-      if (jsonFormat !== true) {
-        const text = handlerResult.text
-        process.stdout.write(text.endsWith('\n') ? text : text + '\n')
-        return
-      }
-      const { parse: parseYaml } = await import('yaml')
-      try {
-        result = parseYaml(handlerResult.text) as JsonValue
-      } catch {
-        // Multi-doc manifests (k8s `---` separators) throw; keep the raw body so --json still exits 0.
-        result = handlerResult.text
-      }
-    } else {
-      result = handlerResult
-    }
-
-    if (isErrorResult(result)) {
-      if (jsonFormat === true) {
-        writeErr(cmd, JSON.stringify(result) + '\n')
-      } else {
-        writeErr(cmd, `Error: ${formatHandlerError(result)}\n`)
-      }
-      process.exitCode = 1
-    } else {
-      const fieldsRaw = allRaw.outputFields as string | undefined
-      const templateRaw = allRaw.outputTemplate as string | undefined
-      let output = result
-      if (fieldsRaw != null) {
-        output = pickFields(output, parseFieldList(fieldsRaw))
-      }
-      if (templateRaw != null) {
-        try {
-          process.stdout.write(applyTemplate(output, templateRaw))
-        } catch (err) {
-          if (err instanceof TemplateAgainstPrimitiveError) {
-            if (jsonFormat === true) {
-              writeErr(cmd, JSON.stringify({
-                error: { code: 'output_template_error', message: err.message },
-              }) + '\n')
-            } else {
-              writeErr(cmd, `Error: ${err.message}\n`)
-            }
-            process.exitCode = 1
-          } else {
-            throw err
-          }
-        }
-      } else if (jsonFormat === true) {
-        process.stdout.write(JSON.stringify(output) + '\n')
-      } else if (config.formatOutput !== undefined) {
-        process.stdout.write(config.formatOutput(output, parsed))
-      } else {
-        process.stdout.write(renderText(output))
-      }
-    }
+    await renderResult(cmd, config, handlerResult, parsed, allRaw)
   })
 
   return cmd

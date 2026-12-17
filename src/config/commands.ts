@@ -22,7 +22,9 @@ import { join } from 'node:path'
 import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
-import { defineCommand, defineGroup } from '../factory.ts'
+import { inferCounterpartUrl } from './infer-url.ts'
+import { warnIfPlaintext } from '../lib/http-core.ts'
+import { defineCommand, defineGroup, ttyRequiredError } from '../factory.ts'
 import type { JsonValue, OpaqueCommandHandle } from '../factory.ts'
 import {
   readRawConfig,
@@ -76,9 +78,9 @@ const PLAIN_FIELDS: PlainField[] = [
  * Pulls the `--config-file` flag out of the command's parsed options and
  * feeds it to the shared {@link resolveConfigPath}.
  */
-function configPathFromOptions (options: Record<string, string | number | boolean>): string {
+async function configPathFromOptions (options: Record<string, string | number | boolean>): Promise<string> {
   const flag = options['config-file']
-  return resolveConfigPath(typeof flag === 'string' ? flag : undefined)
+  return await resolveConfigPath(typeof flag === 'string' ? flag : undefined)
 }
 
 /** Sets a dotted path on an object immutably, creating intermediate objects as needed. */
@@ -230,7 +232,7 @@ interface CommandSummary {
 }
 
 async function handleContextList (options: Record<string, string | number | boolean>): Promise<JsonValue> {
-  const path = configPathFromOptions(options)
+  const path = await configPathFromOptions(options)
   const config = await readRawConfig(path)
   const names = Object.keys(config.contexts)
   return {
@@ -240,13 +242,53 @@ async function handleContextList (options: Record<string, string | number | bool
   }
 }
 
+/**
+ * When exactly one of --es-url / --kb-url is given, adds the guessed counterpart
+ * URL to `updates` and returns a warning naming it, so the guess is never silent.
+ * Falls back to probing the cluster when the Elasticsearch hostname has no `es` label.
+ */
+async function inferCounterpartField (updates: FieldUpdate): Promise<string[]> {
+  const url = (flag: string): string | undefined => updates.plains.find(p => p.field.flag === flag)?.value
+  const esUrl = url('es-url')
+  const kbUrl = url('kb-url')
+  if ((esUrl == null) === (kbUrl == null)) return []
+  const [from, to, value] = esUrl != null
+    ? ['es-url', 'kb-url', inferCounterpartUrl(esUrl, 'kibana')]
+    : ['kb-url', 'es-url', inferCounterpartUrl(kbUrl!, 'elasticsearch')]
+  const field = PLAIN_FIELDS.find(f => f.flag === to)!
+  if (value != null) {
+    updates.plains.push({ field, value })
+    return [`Inferred ${field.path.join('.')}=${value} from --${from}; pass --${to} to override.`]
+  }
+  if (esUrl == null) return []
+  const probed = await probeKibanaUrl(esUrl, updates)
+  if (probed == null) return []
+  updates.plains.push({ field, value: probed })
+  return [`Inferred ${field.path.join('.')}=${probed} from Elasticsearch SAML settings; pass --${to} to override.`]
+}
+
+/** Best-effort: asks the cluster for its Kibana URL using the given ES credentials; undefined on any failure. */
+async function probeKibanaUrl (url: string, updates: FieldUpdate): Promise<string | undefined> {
+  const given = (flag: string): string | undefined =>
+    [...updates.plains, ...updates.secrets].find(u => u.field.flag === flag)?.value
+  const apiKey = given('es-api-key')
+  const username = given('es-username')
+  const password = given('es-password')
+  const auth = apiKey != null ? { api_key: apiKey } : username != null && password != null ? { username, password } : undefined
+  if (auth == null) return undefined
+  warnIfPlaintext(url)
+  const { sniffKibanaUrl } = await import('../status/checks.ts')
+  const result = await sniffKibanaUrl({ url, auth })
+  return result.ok ? result.value : undefined
+}
+
 async function handleContextAdd (parsed: {
   options: Record<string, string | number | boolean>
   arg?: string
 }): Promise<JsonValue> {
   const { options, arg } = parsed
   const name = requireName(arg, 'context name')
-  const path = configPathFromOptions(options)
+  const path = await configPathFromOptions(options)
   const force = options.force === true
   const inlineSecrets = options['inline-secrets'] === true
 
@@ -262,6 +304,21 @@ async function handleContextAdd (parsed: {
       'No context fields provided. Pass at least one of --es-url / --kb-url / --cloud-url (and auth flags).'
     )
   }
+
+  // Validate before inference, whose Kibana lookup sends credentials. Only the counterpart URL
+  // that inference may still supply is allowed to be missing, so a stand-in fills it here.
+  const given = (await applyFieldUpdates({}, updates, name, null, true)).context as Record<string, { url?: string } | undefined>
+  const { elasticsearch: es, kibana: kb } = given
+  if (es != null && kb != null && (es.url == null) !== (kb.url == null)) {
+    const pending = es.url == null ? 'elasticsearch' : 'kibana'
+    given[pending] = { ...given[pending], url: 'https://inferred.invalid' }
+  }
+  const givenValidation = ContextSchema.safeParse(resolveForValidation(given))
+  if (!givenValidation.success) {
+    return errorResult('invalid_context', `context validation failed: ${givenValidation.errors.map(e => e.message).join('; ')}`)
+  }
+
+  const inferredWarnings = await inferCounterpartField(updates)
 
   const store = inlineSecrets ? null : await getSecretStore()
   const { context: ctx, secretsLog, warnings } = await applyFieldUpdates({}, updates, name, store, inlineSecrets)
@@ -281,7 +338,7 @@ async function handleContextAdd (parsed: {
     action: (name in config.contexts) ? 'updated' : 'added',
     current: next.current_context,
     secrets: secretsLog,
-    warnings: [...warnings, ...result.warnings],
+    warnings: [...inferredWarnings, ...warnings, ...result.warnings],
   }
   return summary as unknown as JsonValue
 }
@@ -292,7 +349,7 @@ async function handleContextRemove (parsed: {
 }): Promise<JsonValue> {
   const { options, arg } = parsed
   const name = requireName(arg, 'context name')
-  const path = configPathFromOptions(options)
+  const path = await configPathFromOptions(options)
   const force = options.force === true
 
   const config = await readRawConfig(path)
@@ -336,7 +393,7 @@ async function handleContextEdit (parsed: {
 }): Promise<JsonValue> {
   const { options, arg } = parsed
   const name = requireName(arg, 'context name')
-  const path = configPathFromOptions(options)
+  const path = await configPathFromOptions(options)
   const inlineSecrets = options['inline-secrets'] === true
 
   const config = await readRawConfig(path)
@@ -346,6 +403,10 @@ async function handleContextEdit (parsed: {
 
   const updates = collectFieldUpdates(options)
   const hasFlagEdits = updates.plains.length > 0 || updates.secrets.length > 0
+
+  if (!hasFlagEdits && process.stdin.isTTY !== true) {
+    return ttyRequiredError([...PLAIN_FIELDS, ...SECRET_FIELDS].map((f) => f.flag))
+  }
 
   if (hasFlagEdits) {
     // Flag-patch mode
@@ -395,7 +456,7 @@ async function handleContextEdit (parsed: {
 }
 
 async function handleCurrentContextGet (options: Record<string, string | number | boolean>): Promise<JsonValue> {
-  const path = configPathFromOptions(options)
+  const path = await configPathFromOptions(options)
   const config = await readRawConfig(path)
   if (!config.current_context) {
     return errorResult('no_current_context', 'no current_context is set')
@@ -409,7 +470,7 @@ async function handleCurrentContextSet (parsed: {
 }): Promise<JsonValue> {
   const { options, arg } = parsed
   const name = requireName(arg, 'context name')
-  const path = configPathFromOptions(options)
+  const path = await configPathFromOptions(options)
   const config = await readRawConfig(path)
   if (!(name in config.contexts)) {
     const available = Object.keys(config.contexts).join(', ') || '(none)'
@@ -445,26 +506,23 @@ function errorResult (code: string, message: string): JsonValue {
  * so `ContextSchema` can validate the *shape* without actually resolving
  * secrets. The placeholder is a valid non-empty string.
  */
-function resolveForValidation (ctx: RawContext): unknown {
-  return walk(ctx) as unknown
-  function walk (v: unknown): unknown {
-    if (typeof v === 'string') return v.includes('$(') ? 'placeholder' : v
-    if (Array.isArray(v)) return v.map(walk)
-    if (v != null && typeof v === 'object') {
-      const out: Record<string, unknown> = {}
-      for (const [k, val] of Object.entries(v)) out[k] = walk(val)
-      return out
-    }
-    return v
+function resolveForValidation (v: unknown): unknown {
+  if (typeof v === 'string') return v.includes('$(') ? 'placeholder' : v
+  if (Array.isArray(v)) return v.map(resolveForValidation)
+  if (v != null && typeof v === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, val] of Object.entries(v)) out[k] = resolveForValidation(val)
+    return out
   }
+  return v
 }
 
 /**
- * Opens $EDITOR on a single-context YAML fragment. On clean exit, returns
+ * Opens $VISUAL / $EDITOR on a single-context YAML fragment. On clean exit, returns
  * the parsed context; on cancel / empty / error, returns null.
  */
-async function editInEditor (name: string, original: RawContext): Promise<RawContext | null> {
-  const editor = process.env.EDITOR ?? process.env.VISUAL ?? (process.platform === 'win32' ? 'notepad' : 'vi')
+export async function editInEditor (name: string, original: RawContext): Promise<RawContext | null> {
+  const editor = process.env.VISUAL || process.env.EDITOR || (process.platform === 'win32' ? 'notepad' : 'vi')
   const header =
     `# Editing context "${name}" -- save and exit to apply, or exit with an error to cancel.\n` +
     `# Any $(...) expressions are preserved as-is.\n` +
@@ -472,11 +530,17 @@ async function editInEditor (name: string, original: RawContext): Promise<RawCon
   const body = stringifyYaml(original, { lineWidth: 0 })
 
   const dir = await mkdtemp(join(tmpdir(), 'elastic-cli-edit-'))
-  const path = join(dir, `${name}.yml`)
+  // Fixed name: the context name must never reach the filesystem path or shell string.
+  const path = join(dir, 'context.yml')
   try {
     await writeFile(path, header + body, { encoding: 'utf-8', mode: 0o600 })
     const exitCode = await new Promise<number>((resolve, reject) => {
-      const child = spawn(editor, [path], { stdio: 'inherit', shell: true })
+      // shell: true so EDITOR="code --wait" works; Node does not quote args, so quote the path ourselves.
+      // cmd.exe expands %VAR% even inside quotes, so on Windows pass the path via env (expanded once, not re-scanned).
+      const win = process.platform === 'win32'
+      const quoted = win ? '"%ELASTIC_CLI_EDIT_FILE%"' : `'${path.replaceAll("'", `'\\''`)}'`
+      const env = win ? { ...process.env, ELASTIC_CLI_EDIT_FILE: path } : process.env
+      const child = spawn(`${editor} ${quoted}`, { stdio: 'inherit', shell: true, env })
       child.on('exit', code => resolve(code ?? 0))
       child.on('error', reject)
     })
@@ -499,7 +563,7 @@ async function editInEditor (name: string, original: RawContext): Promise<RawCon
 const CONFIG_FILE_OPT = {
   long: 'config-file',
   type: 'string' as const,
-  description: 'path to the config file to edit (defaults to ~/.elasticrc.yml)',
+  description: 'path to the config file to edit (defaults to the discovered ~/.elasticrc* file)',
 }
 
 function fieldOptions (): Array<{ long: string; type: 'string'; description: string }> {

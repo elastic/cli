@@ -6,9 +6,12 @@
 /**
  * Extracts CLI argument definitions from a plain JSON Schema object.
  *
- * Replaces the Zod-based schema-args.ts. Works with JSON Schema objects
- * as produced by @elastic/schemas (properties carry `x-found-in` routing).
+ * Works with JSON Schema objects as produced by @elastic/schemas (properties
+ * carry `x-found-in` routing).
  */
+
+import type { AvailabilityTarget } from './availability.ts'
+import { filterSchemaByAvailability } from './availability.ts'
 
 /**
  * Represents a single CLI argument derived from a top-level key in a command's input schema.
@@ -50,15 +53,24 @@ export interface SchemaArgDefinition {
    */
   acceptsArrayForm?: boolean
 
+  /** Schema enum values, when `type` is `enum`. */
+  enumValues?: string[]
+
   /**
    * Marks args whose CLI string value needs a non-trivial transformation.
    * `'sort-pairs'`: ES Sort fields using `field:direction` syntax.
    */
   parseStyle?: 'sort-pairs'
+
+  /**
+   * True when the schema declares no type (`{}`). The flag is parsed as JSON
+   * when the value looks like JSON, and kept as a raw string otherwise.
+   */
+  plainStringOk?: boolean
 }
 
 /** Valid routing destinations for a parameter. */
-export type FoundIn = 'path' | 'query' | 'body'
+export type FoundIn = 'path' | 'query' | 'body' | 'header'
 
 /**
  * A bidirectional mapping between kebab-case CLI flag names and original schema keys.
@@ -112,7 +124,7 @@ interface JsonSchemaProp {
 function resolveType (
   prop: JsonSchemaProp,
   defs: Record<string, JsonSchemaProp> = {}
-): { type: SchemaArgDefinition['type']; acceptsArrayForm: boolean } {
+): { type: SchemaArgDefinition['type']; acceptsArrayForm: boolean; plainStringOk?: boolean } {
   // enum values
   if (Array.isArray(prop.enum) && prop.enum.length > 0) {
     return { type: 'enum', acceptsArrayForm: false }
@@ -131,8 +143,12 @@ function resolveType (
     let hasArray = false
     let resolvedType: SchemaArgDefinition['type'] = 'string'
     let hasExplicitString = false
+    let hasObject = false
+    let nestedPlainString = false
     for (const v of variants) {
-      const { type: t } = resolveType(v, defs)
+      const resolved = resolveType(v, defs)
+      if (resolved.plainStringOk === true) nestedPlainString = true
+      const t = resolved.type
       if (t === 'array') {
         hasArray = true
       } else if (t === 'string') {
@@ -141,6 +157,12 @@ function resolveType (
       } else if (!hasExplicitString && (resolvedType === 'string' || v.const === undefined)) {
         resolvedType = t
       }
+      if (t === 'object') hasObject = true
+    }
+    // Script and similar fields are an object or a plain string. Parse JSON
+    // when the flag looks like JSON, and keep a source string otherwise.
+    if (hasObject && (hasExplicitString || nestedPlainString)) {
+      return { type: 'object', acceptsArrayForm: hasArray, plainStringOk: true }
     }
     return { type: resolvedType, acceptsArrayForm: hasArray }
   }
@@ -161,9 +183,20 @@ function resolveType (
   if (rawType === 'object') return { type: 'object', acceptsArrayForm: false }
   if (rawType === 'string') return { type: 'string', acceptsArrayForm: false }
 
-  // No type declared at all (e.g. `doc`): ES spec leaves these fully generic,
-  // and CLI users pass JSON for them, so treat as object rather than string.
-  if (rawType === undefined) return { type: 'object', acceptsArrayForm: false }
+  // A bare const is a literal (`-1`, `0`), not a free-form value. Duration is
+  // `string | -1 | 0` with no type on the consts; treating those as objects
+  // makes the union an object flag and drops plain duration strings.
+  if (rawType === undefined && prop.const !== undefined) {
+    const kind = typeof prop.const
+    if (kind === 'number') return { type: 'number', acceptsArrayForm: false }
+    if (kind === 'boolean') return { type: 'boolean', acceptsArrayForm: false }
+    return { type: 'string', acceptsArrayForm: false }
+  }
+
+  // No type declared at all (e.g. `document`, `doc`): the spec accepts any JSON
+  // value, including a plain string. Parse JSON when the value looks like it,
+  // and keep the raw string otherwise.
+  if (rawType === undefined) return { type: 'object', acceptsArrayForm: false, plainStringOk: true }
 
   // fallback for unrecognized type strings
   return { type: 'string', acceptsArrayForm: false }
@@ -177,9 +210,9 @@ function resolveType (
  *
  * Returns an empty array if `schema` is not a valid JSON Schema object.
  */
-export function extractSchemaArgs (schema: unknown): SchemaArgDefinition[] {
+export function extractSchemaArgs (schema: unknown, target?: AvailabilityTarget): SchemaArgDefinition[] {
   if (schema == null || typeof schema !== 'object') return []
-  const s = schema as Record<string, unknown>
+  const s = target != null ? filterSchemaByAvailability(schema as Record<string, unknown>, target) : schema as Record<string, unknown>
   const properties = s['properties'] as Record<string, JsonSchemaProp> | undefined
   if (properties == null) return []
   const defs = (s['$defs'] ?? {}) as Record<string, JsonSchemaProp>
@@ -191,7 +224,7 @@ export function extractSchemaArgs (schema: unknown): SchemaArgDefinition[] {
   const entries = Object.entries(properties)
   const flagByKey = assignCliFlags(entries.map(([key]) => key))
   return entries.filter(([key]) => flagByKey.has(key)).map(([key, prop]) => {
-    const { type, acceptsArrayForm } = resolveType(prop, defs)
+    const { type, acceptsArrayForm, plainStringOk } = resolveType(prop, defs)
     const defaultValue = prop.default
     const isRequired = requiredKeys.has(key) && defaultValue === undefined
     const description = prop.description ?? ''
@@ -200,6 +233,9 @@ export function extractSchemaArgs (schema: unknown): SchemaArgDefinition[] {
     // Sort fields: check if prop description or key suggests Sort semantics
     // (used by ES Sort body fields that need field:direction→object transformation)
     const isSortField = key === 'sort' && (foundIn === 'body' || foundIn === undefined)
+    const enumValues = Array.isArray(prop.enum)
+      ? prop.enum.filter((v): v is string => typeof v === 'string')
+      : undefined
 
     return {
       schemaKey: key,
@@ -211,7 +247,9 @@ export function extractSchemaArgs (schema: unknown): SchemaArgDefinition[] {
       ...(foundIn !== undefined ? { foundIn } : {}),
       ...(prop['x-body-root'] === true ? { bodyRoot: true } : {}),
       ...(acceptsArrayForm ? { acceptsArrayForm: true } : {}),
+      ...(plainStringOk === true ? { plainStringOk: true } : {}),
       ...(isSortField ? { parseStyle: 'sort-pairs' as const } : {}),
+      ...(enumValues != null && enumValues.length > 0 ? { enumValues } : {}),
     }
   })
 }

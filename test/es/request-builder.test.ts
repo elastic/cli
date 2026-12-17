@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it } from 'node:test'
+import { before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { EsApiDefinition } from '../../src/es/types.ts'
 import { buildRequestParams } from '../../src/es/request-builder.ts'
@@ -54,6 +54,20 @@ describe('buildRequestParams', () => {
     const def = makeDefinition({ path: '/{index}', input })
     const result = buildRequestParams(def, parsedResult({ index: 'my-index' }), args(input))
     assert.equal(result.path, '/my-index')
+  })
+
+  it('rejects a missing required path parameter instead of dropping its segment', () => {
+    // --no-validate skips the schema, so the builder is the last guard: without it
+    // DELETE /_snapshot/backups/{snapshot} would become DELETE /_snapshot/backups.
+    const input = schema(
+      { repository: { type: 'string', 'x-found-in': 'path' }, snapshot: { type: 'string', 'x-found-in': 'path' } },
+      ['repository', 'snapshot']
+    )
+    const def = makeDefinition({ method: 'DELETE', path: '/_snapshot/{repository}/{snapshot}', input })
+    assert.throws(
+      () => buildRequestParams(def, parsedResult({ repository: 'backups' }), args(input)),
+      { code: 'input_error', message: 'missing required path parameter "snapshot"' }
+    )
   })
 
   it('interpolates multiple path parameters from parsed.input', () => {
@@ -324,6 +338,81 @@ describe('buildRequestParams', () => {
     const result = buildRequestParams(def, parsedResult({ index: 'test-index', id: 'doc1', document: { title: 'hello' } }), args(input))
     assert.equal(result.method, 'PUT', 'should keep PUT when id is provided')
     assert.equal(result.path, '/test-index/_doc/doc1')
+  })
+
+  describe('POST endpoints that also accept GET', () => {
+    const input = {
+      ...schema({ query: { type: 'object', description: 'Query', 'x-found-in': 'body' } }),
+      'x-urls': [{ path: '/_cat/count', methods: ['POST', 'GET'] }],
+    }
+    const def = makeDefinition({ method: 'POST', path: '/_cat/count', input })
+
+    it('uses GET without a body, since stacks before 9.3 reject POST /_cat/count', () => {
+      assert.equal(buildRequestParams(def, parsedResult(), args(input)).method, 'GET')
+    })
+
+    it('keeps POST with a body', () => {
+      assert.equal(buildRequestParams(def, parsedResult({ query: { match_all: {} } }), args(input)).method, 'POST')
+    })
+
+    it('keeps POST when GET is not listed', () => {
+      const postOnly = { ...input, 'x-urls': [{ path: '/_cat/count', methods: ['POST'] }] }
+      const result = buildRequestParams(makeDefinition({ method: 'POST', path: '/_cat/count', input: postOnly }), parsedResult(), args(postOnly))
+      assert.equal(result.method, 'POST')
+    })
+  })
+
+  describe('path params only in an x-urls variant', () => {
+    const input = {
+      ...schema({ node_id: { type: 'string', 'x-found-in': 'path' } }),
+      'x-urls': [
+        { path: '/_cluster/stats', methods: ['GET'] },
+        { path: '/_cluster/stats/nodes/{node_id}', methods: ['GET'] },
+      ],
+    }
+    const def = makeDefinition({ path: '/_cluster/stats', input })
+
+    it('uses the x-urls path that carries the supplied param', () => {
+      assert.equal(buildRequestParams(def, parsedResult({ node_id: 'a/b' }), args(input)).path, '/_cluster/stats/nodes/a%2Fb')
+    })
+
+    it('uses def.path when the param is omitted', () => {
+      assert.equal(buildRequestParams(def, parsedResult(), args(input)).path, '/_cluster/stats')
+    })
+
+    it('ignores x-urls entries for other methods', () => {
+      const postOnly = { ...input, 'x-urls': [{ path: '/_cluster/stats/nodes/{node_id}', methods: ['POST'] }] }
+      const build = () => buildRequestParams(makeDefinition({ path: '/_cluster/stats', input: postOnly }), parsedResult({ node_id: 'n1' }), args(postOnly))
+      assert.throws(build, { code: 'input_error', message: /node_id/ })
+    })
+  })
+
+  describe('real prometheus.remote_write x-urls routing', () => {
+    let def: EsApiDefinition
+    before(async () => {
+      const { loadEsApisInFile } = await import('../../src/es/apis.ts')
+      const [loaded] = await loadEsApisInFile('prometheus.remote_write')
+      assert.ok(loaded?.input != null)
+      def = loaded
+    })
+    const route = (input: Record<string, unknown>) =>
+      buildRequestParams(def, parsedResult({ write_message: 'x', ...input }), args(def.input ?? {})).path
+
+    it('uses the base path with no path params', () => {
+      assert.equal(route({}), '/_prometheus/api/v1/write')
+    })
+
+    it('uses the dataset path for dataset only', () => {
+      assert.equal(route({ dataset: 'ds' }), '/_prometheus/metrics/ds/api/v1/write')
+    })
+
+    it('uses the dataset/namespace path for both', () => {
+      assert.equal(route({ dataset: 'ds', namespace: 'ns' }), '/_prometheus/metrics/ds/ns/api/v1/write')
+    })
+
+    it('rejects namespace without dataset instead of dropping it', () => {
+      assert.throws(() => route({ namespace: 'ns' }), { code: 'input_error', message: /namespace/ })
+    })
   })
 
   it('NDJSON format applies to msearch searches field', () => {

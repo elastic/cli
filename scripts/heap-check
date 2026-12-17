@@ -58,8 +58,15 @@ function report(label, deltaMB, baseline, extra) {
 // apiCountExpr is inlined into the probe JS with `mod` in scope.
 // baselineMB=0 → record-only, never fails.
 const BARREL_MODULES = [
-  ["dist/es/apis.js",    "Array.isArray(mod.apiManifest) ? mod.apiManifest.length : null", 0.5],
-  ["dist/kb/apis.js",    "Array.isArray(mod.kbApiManifest) ? mod.kbApiManifest.length : null", 0.5],
+  // The Kibana baseline reflects @elastic/schemas 0.10.0 (753 entries), whose
+  // manifest adds destructive/readOnly flags and release metadata to existing APIs.
+  // Its serialized metadata grew from 242 to 348 bytes per entry; the 0.99 MB
+  // baseline was measured after the upgrade. This is manifest metadata only --
+  // the barrels stay far below a single definition load (~8 MB), so the lazy-barrel
+  // invariant still holds.
+  // ES baseline re-measured at 0.8 MB on @elastic/schemas 0.12.0 (581 entries).
+  ["dist/es/apis.js",    "Array.isArray(mod.apiManifest) ? mod.apiManifest.length : null", 0.8],
+  ["dist/kb/apis.js",    "Array.isArray(mod.kbApiManifest) ? mod.kbApiManifest.length : null", 0.99],
   ["dist/cloud/apis.js", "mod.allCloudApis?.length ?? null",      0.5],
 ]
 
@@ -96,15 +103,17 @@ const DEFINITION_PROBES = [
     9.5,
   ],
   [
-    // post_alerting_rule_id (create rule) is a single-file KB endpoint with a
+    // alerting.post_alerting_rule_id (create rule) is a single-file KB endpoint with a
     // per-rule-type union body (allOf/oneOf composition flattened by
     // flattenComposition in src/kb/apis.ts) -- the heaviest single KB definition.
     // Unlike ES, every KB namespaceFile holds exactly one definition, so there's
     // no "large namespace" grouping multiple endpoints to pick instead.
-    "dist/kb/apis.js loadKbApisInFile('post_alerting_rule_id')",
-    "m.loadKbApisInFile('post_alerting_rule_id')",
+    // Baseline re-recorded after @elastic/schemas 0.9.1 widened this rule's union body.
+    // @elastic/schemas 0.15.0 names the file alerting.post_alerting_rule_id.
+    "dist/kb/apis.js loadKbApisInFile('alerting.post_alerting_rule_id')",
+    "m.loadKbApisInFile('alerting.post_alerting_rule_id')",
     "./dist/kb/apis.js",
-    5.1,
+    7.7,
   ],
   [
     // Loads all 567 ES definitions. Record-only (baseline 0): the absolute

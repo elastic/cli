@@ -7,6 +7,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SchemaArgDefinition } from '../../src/lib/json-schema-args.ts'
 import { toKebabCase, extractSchemaArgs, buildFlagKeyMap, validateSchemaArgs } from '../../src/lib/json-schema-args.ts'
+import { loadEsApisInFile } from '../../src/es/apis.ts'
 
 // Helper: build a minimal JSON Schema for testing
 function schema (
@@ -84,6 +85,8 @@ describe('extractSchemaArgs', () => {
     assert.equal(typeMap.get('mappings'), 'object')
     assert.equal(typeMap.get('tags'), 'array')
     assert.equal(typeMap.get('level'), 'enum')
+    const level = extractSchemaArgs(s).find((a) => a.schemaKey === 'level')
+    assert.deepEqual(level?.enumValues, ['low', 'medium', 'high'])
   })
 
   it('determines required status from "required" array', () => {
@@ -162,6 +165,20 @@ describe('extractSchemaArgs', () => {
     const args = extractSchemaArgs(s)
     assert.equal(args[0]?.type, 'string')
     assert.equal(args[0]?.acceptsArrayForm, true)
+  })
+
+  it('marks a typeless property as an object that accepts a plain string', () => {
+    const s = schema({ document: { 'x-found-in': 'body' } })
+    const args = extractSchemaArgs(s)
+    assert.equal(args[0]?.type, 'object')
+    assert.equal(args[0]?.plainStringOk, true)
+  })
+
+  it('does not mark an explicit object as accepting a plain string', () => {
+    const s = schema({ query: { type: 'object', 'x-found-in': 'body' } })
+    const args = extractSchemaArgs(s)
+    assert.equal(args[0]?.type, 'object')
+    assert.equal(args[0]?.plainStringOk, undefined)
   })
 
   it('does not flag a plain string property', () => {
@@ -266,6 +283,72 @@ describe('resolveType via $defs dereferencing', () => {
     }
     const args = extractSchemaArgs(s)
     assert.equal(args[0]?.type, 'string')
+    assert.equal(args[0]?.plainStringOk, undefined)
+  })
+
+  it('keeps string type when duration consts omit an explicit type', () => {
+    const s = schema({
+      wait_for_completion_timeout: {
+        anyOf: [
+          { type: 'string' },
+          { const: -1 },
+          { const: 0 },
+        ],
+        'x-found-in': 'body',
+      },
+    })
+    const args = extractSchemaArgs(s)
+    assert.equal(args[0]?.type, 'string')
+    assert.equal(args[0]?.plainStringOk, undefined)
+  })
+
+  it('keeps sql query duration fields as strings', async () => {
+    const defs = await loadEsApisInFile('sql.query')
+    const def = defs.find((d) => d.name === 'query')
+    assert.ok(def?.input != null)
+    const args = extractSchemaArgs(def.input)
+    for (const key of ['keep_alive', 'wait_for_completion_timeout']) {
+      const arg = args.find((a) => a.schemaKey === key)
+      assert.equal(arg?.type, 'string', key)
+      assert.equal(arg?.plainStringOk, undefined, key)
+      assert.equal(arg?.foundIn, 'body', key)
+    }
+  })
+
+  it('parses an object-or-string union as JSON and still accepts a plain string', () => {
+    const s = schema({
+      script: {
+        anyOf: [{ type: 'object' }, { type: 'string' }],
+        'x-found-in': 'body',
+      },
+    })
+    const args = extractSchemaArgs(s)
+    assert.equal(args[0]?.type, 'object')
+    assert.equal(args[0]?.plainStringOk, true)
+    assert.equal(args[0]?.acceptsArrayForm, undefined)
+  })
+
+  it('keeps array form on an object-or-string union that also accepts an array', () => {
+    const s = schema({
+      source: {
+        anyOf: [{ type: 'object' }, { type: 'string' }, { type: 'array', items: { type: 'string' } }],
+        'x-found-in': 'body',
+      },
+    })
+    const args = extractSchemaArgs(s)
+    assert.equal(args[0]?.type, 'object')
+    assert.equal(args[0]?.plainStringOk, true)
+    assert.equal(args[0]?.acceptsArrayForm, true)
+  })
+
+  it('classifies the real update-by-query script field as an object that accepts a source string', async () => {
+    const defs = await loadEsApisInFile('update_by_query')
+    const def = defs.find((d) => d.name === 'update-by-query')
+    assert.ok(def?.input != null)
+    const arg = extractSchemaArgs(def.input).find((a) => a.schemaKey === 'script')
+    assert.equal(arg?.type, 'object')
+    assert.equal(arg?.plainStringOk, true)
+    assert.equal(arg?.foundIn, 'body')
   })
 })
 
@@ -316,5 +399,53 @@ describe('validateSchemaArgs', () => {
       { schemaKey: 'size', cliFlag: 'size', type: 'number', required: false, defaultValue: 10, description: '' },
     ]
     assert.doesNotThrow(() => validateSchemaArgs(args))
+  })
+})
+
+// ---------------------------------------------------------------------------
+// extractSchemaArgs - availability target filtering
+// ---------------------------------------------------------------------------
+
+import type { AvailabilityTarget } from '../../src/lib/availability.ts'
+
+describe('extractSchemaArgs — availability target', () => {
+  it('no target → returns all args including those with x-availability', () => {
+    const s = schema({
+      a: { type: 'string', 'x-availability': { stack: {} } },
+      b: { type: 'number', 'x-availability': { serverless: {} } },
+    })
+    const args = extractSchemaArgs(s)
+    const keys = args.map((a) => a.schemaKey).sort()
+    assert.deepEqual(keys, ['a', 'b'])
+  })
+
+  it('stack target → omits serverless-only property', () => {
+    const s = schema({
+      a: { type: 'string', 'x-availability': { stack: {} } },
+      b: { type: 'number', 'x-availability': { serverless: {} } },
+    })
+    const target: AvailabilityTarget = [9, 0]
+    const args = extractSchemaArgs(s, target)
+    const keys = args.map((a) => a.schemaKey)
+    assert.ok(keys.includes('a'), 'stack prop must survive for stack target')
+    assert.ok(!keys.includes('b'), 'serverless-only prop must be removed for stack target')
+  })
+
+  it('serverless target → omits stack-only property', () => {
+    const s = schema({
+      a: { type: 'string', 'x-availability': { stack: {} } },
+      b: { type: 'number', 'x-availability': { serverless: {} } },
+    })
+    const args = extractSchemaArgs(s, 'serverless')
+    const keys = args.map((a) => a.schemaKey)
+    assert.ok(!keys.includes('a'), 'stack-only prop must be removed for serverless target')
+    assert.ok(keys.includes('b'), 'serverless prop must survive for serverless target')
+  })
+
+  it('prop with no x-availability is kept for any target (fail open)', () => {
+    const s = schema({ a: { type: 'string' } })
+    const args = extractSchemaArgs(s, 'serverless')
+    assert.equal(args.length, 1)
+    assert.equal(args[0]!.schemaKey, 'a')
   })
 })

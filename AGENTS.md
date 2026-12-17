@@ -10,6 +10,8 @@ Picking an issue at random to generate a contribution is not contributing. PRs o
 
 If a human asks you to "find something to work on" or points you at the issue tracker without a specific problem they already understand, stop and tell them to read an issue first.
 
+If any changes in the PR are made to work around upstream data in `@elastic/schemas` or similar, PR description MUST state why the change cannot be fixed upstream (see "Fix at the source"), or that it is not an upstream data issue.
+
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full policy.
 
 ## Tech Stack
@@ -38,13 +40,30 @@ Use `npm ci` in CI and for a clean checkout. `npm install` is fine locally. Unse
 
 After dependency changes, run `node scripts/generate-notice.mjs` and commit `NOTICE.txt` if it changed. After command or flag changes, run `npm run build:schema` and commit `docs/cli/schema.json`.
 
-Do not edit generated files: `src/es/apis/*.ts`, `src/es/api-manifest.ts`, `src/kb/apis.ts`, `src/kb/api-manifest.ts`.
+When you load a new `@elastic/schemas` subpath at runtime (e.g. a new product namespace), register it in `scripts/generate-schema-loaders.mjs` or the Bun `Binary smoke` CI job fails. See `ARCHITECTURE.md` → "Lazy API Definition Loading".
+
+### Typecheck discipline
+
+Full-repo `tsc` is heavy (peaks ~3.7 GB) and a top source of wasted recovery turns. While iterating, typecheck only the changed file/module, not the whole project; fix type errors immediately rather than letting them accumulate. Run full `npx tsc --noEmit` once before marking a task complete. When output is long, pipe through `head -30` and fix the first error first.
+
+Per-endpoint API schemas are not generated into this repo; they ship in the published `@elastic/schemas` package. Do not create files under `src/es/apis/` or `src/kb/apis/` (those directories do not exist).
 
 ## Architecture
 
 Commands are defined via shared config structures (see `factory.ts`). Custom logic is only permitted for behaviors that cannot be expressed in config.
 
 **Read [`ARCHITECTURE.md`](./ARCHITECTURE.md) before proposing structural changes.** It documents performance-critical design decisions (factory core split, per-endpoint API files, lazy loading, manifest format) that must not be refactored unless benchmarks prove the change is neutral.
+
+## Fix at the source
+
+Before changing command names, flags, descriptions, or input/response shapes that come from `@elastic/schemas` (`elastic/schemas-js` repo), decide where the defect you're fixing lives. The chain is API spec -> code generator (private `elastic/elastic-client-generator-js` repo) -> `@elastic/schemas` package -> this CLI. The repo map, the regen command, and which CI failure belongs in which repo are in `.github/skills/schemas-chain/SKILL.md`.
+
+- Wrong, ugly, or inconsistent data in a schema or spec (names, `operationId`s, descriptions, types, missing `x-` annotations): **stop. Do not patch it here.** Tell the human which upstream repo owns it and draft an issue there.
+- CLI-only UX policy (output format, aliases, grouping, safety prompts) is in scope here.
+- Decision test. Answer both before writing code: (1) Would other consumers of the schemas, such as Elastic's universal MCP server or Agent Builder tool definitions, benefit from the same fix? (2) Does the change key on upstream identifiers? If either answer is yes, the fix probably belongs upstream.
+- Red flags. If your plan matches one, stop and ask the human: a new map keyed by upstream names; `if (def.name === ...)` special cases; a comment saying "when upstream renames, re-key"; codegen overrides that mirror runtime overrides.
+- Example of what not to do: a table that renames `find-slos-op` to `list` (elastic/cli#833). The `-op` suffixes come from Kibana OAS `operationId`s. Fix them in Kibana OAS or `elastic/schemas-js` (see schemas-js#67 for a name fix made there).
+- Never add a per-endpoint or per-namespace override table to work around upstream data. Exception: a maintainer explicitly approves it as a stopgap and a tracking issue is linked in the code comment.
 
 ## Command Authoring Requirements
 
@@ -63,15 +82,33 @@ All requirements below are non-negotiable and enforced at review time.
 - **`--json`**: Every command MUST emit structured JSON when `--json` is passed.
 - **`--help --json`**: MUST output the full JSON Schema so agents can introspect valid inputs.
 - **Errors**: All errors MUST go to stderr with a non-zero exit code. With `--json`, errors MUST serialize as `{"error": {"code": "...", "message": "..."}}`.
+- **Exit codes**: Process exit is `0` on success and `1` on every failure. Codes `2` (usage), `3` (validation), `4` (auth/config), and `5` (network) are reserved; do not emit them yet. See `elastic help exit-codes`.
+- **`error.code` catalog** (frozen; do not invent new strings without a changelog note):
+  - `missing_config` — no config file or no service connection
+  - `config_invalid` — config file failed to parse or validate
+  - `auth_required` — HTTP 401. Probe with `elastic status --json`
+  - `not_found` — HTTP 404. Probe with `elastic status --json`
+  - `transport_error` — other HTTP/client errors. Probe with `elastic status --json`
+  - `connection_error` — TCP/TLS failure. Probe with `elastic status --json`
+  - `input_error` — handler rejected the request before sending
+  - `input_validation_failed` — flags or JSON input failed the schema
+  - `confirmation_required` — destructive command needs `--yes`
+  - `command_blocked` — command policy blocked this invocation
+  - `kibana_api_error` / `cloud_api_error` — product HTTP errors
+  - `invalid_request` / `credential_policy_error` — Cloud request/policy
+  - `output_template_error` — `--output-template` failed to render
+  - `missing_source` / `missing_name` — extension add/remove args
+- After `auth_required` or `transport_error`, run `elastic status --json`.
 
 ### Mutations and Side Effects
 
 - **`--dry-run`**: Every command that mutates state or makes a network call MUST support `--dry-run`. In dry-run mode: validate all inputs, print the resolved request payload, exit 0 without executing.
+- **Local commands that gain network I/O**: When a change makes a previously local-only command contact a service (including best-effort lookups), verify: all input is validated before any request; the request is time-bounded (`AbortSignal.timeout`, covering the body read); plaintext `http://` to non-loopback hosts calls `warnIfPlaintext`; the command still succeeds when the service is unreachable. Such best-effort lookups, which exist only for convenience and are skipped silently on failure, are exempt from the `--dry-run` rule above.
 
 ### Credentials and Configuration
 
 - **No credentials as CLI flags**: API keys, passwords, and tokens belong only in the config file or environment variables. Never as CLI flags.
-- **Named contexts**: Connection info is managed via named contexts in the YAML config (kubectl-style). `--context <name>` MAY override for a single invocation; context fields MUST NOT be duplicated as first-class flags.
+- **Named contexts**: Connection info is managed via named contexts in the YAML config (kubectl-style). `--use-context <name>` MAY override for a single invocation; context fields MUST NOT be duplicated as first-class flags.
 
 ### Transport Abstraction
 
@@ -98,12 +135,14 @@ All code files MUST start with:
  */
 ```
 
-Note the single-asterisk `/*` opener — `scripts/check-spdx` rejects the JSDoc-style `/**` form.
+Note the single-asterisk `/*` opener — `scripts/check-spdx.mjs` rejects the JSDoc-style `/**` form.
 
 ### Standards
 
 - **Docstrings**: All exported symbols in reusable utilities MUST have complete doc comments.
-- **Comments**: Explain WHY, not WHAT. Do not restate code in prose.
+- **Comments**: Explain WHY, not WHAT. Do not restate code in prose. When you change code or a test, re-read nearby comments and fix any that your change made stale.
+- **Probes do not throw**: functions that check a remote service for a caller that can proceed without the answer return `{ ok, ... }` results instead of throwing. See `ARCHITECTURE.md` → "Probes Do Not Throw".
+- **No new `_test*` exports**: do not add module-level test setters. Inject test doubles through a `deps` parameter or constructor option, as `src/es/handler.ts` (`EsHandlerDeps`) and `src/docs/*` (`deps.stderr`) do. Read `process.platform` at call time instead of copying it into a module-scope variable.
 - **Naming**: camelCase for functions/variables, PascalCase for types/interfaces.
 - **YAML config keys**: Always `snake_case` (e.g. `api_key`, `current_context`). Never camelCase or kebab-case.
 - **Files**: Trailing newline required, no trailing whitespace.
@@ -193,11 +232,11 @@ On a GitHub Actions `CI` failure or a Buildkite functional failure, take the fir
 
 `/bad` (optional reason) marks a bad bot review. Owners and maintainers only. Conversation comment or inline reply on the finding. A model turns the finding and your note into one "Do not re-flag" line on `.github/skills/ai-review-memory.md` (new bot PR, or a commit if that PR already exists).
 
-`auto-loop` is the switch that lets the bot commit. Without it the loops still triage (sticky comment). With it they apply in-repo fixes for the first CI or Buildkite failure, and for bot reviews (AI review, CodeQL). Adding the label re-dispatches both loops. The label job is `issues: labeled` so it always runs from the default branch. Apply writes `repair-loop-patch` (not `.repair-loop`; upload-artifact drops hidden paths). Comment `/stop` to halt and pin `skip-auto-loop`. At most two bot commits per PR. `skip-ai-review` silences the review bot.
+`auto-loop` is the switch that lets the bot commit. Without it the loops still triage (sticky comment). With it they apply in-repo fixes for the first CI or Buildkite failure, and for bot reviews (AI review, CodeQL). Adding the label re-dispatches both loops. The label job is `issues: labeled` so it always runs from the default branch. Apply writes `repair-loop-patch` (not `.repair-loop`; upload-artifact drops hidden paths). Comment `/stop` to halt and pin `skip-auto-loop`. `skip-ai-review` silences the review bot.
 
 On a `buildkite/elastic-cli/pr` failure, GitHub Actions posts `<!-- bk-repair-loop -->`. Apply uses an ephemeral GitHub App token from Vault so the push retriggers CI. Buildkite does not get a GitHub token.
 
-Do not edit generated files: `src/es/apis/*.ts`, `src/es/api-manifest.ts`, `src/kb/apis.ts`, `src/kb/api-manifest.ts`. Do not edit `.github/workflows/`.
+Do not edit `.github/workflows/`.
 
 Review comments from a trusted reviewer (OWNER, MEMBER, CodeQL, or the AI review bot) are another pass of the same loop. Do not repeat an approach a reviewer already rejected.
 

@@ -6,8 +6,9 @@
 import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { Command } from 'commander'
-import { defineCommand, _testSetConfirmReader, _testSetIsTTY, _testSetStdinReader } from '../src/factory.ts'
+import { defineCommand, ttyRequiredError, _testSetConfirmReader, _testSetIsTTY, _testSetStdinReader } from '../src/factory.ts'
 import type { OpaqueCommandHandle } from '../src/factory.ts'
+import { capture, captureDuring } from './helpers/capture.ts'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -130,6 +131,45 @@ describe('confirmation guard', { concurrency: false }, () => {
       assert.match(parsed.error.message, /--yes/)
     })
 
+    it('prints confirmPrompt on stderr and still refuses a non-TTY delete', async () => {
+      let handlerCalled = false
+      const cmd = defineCommand({
+        name: 'disconnect',
+        description: 'Disconnect a cluster',
+        intent: {
+          destructive: true,
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+        },
+        handler: () => { handlerCalled = true; return {} },
+      })
+      const captured = await captureDuring(() => captureErrAsync(cmd, [], []))
+      assert.equal(handlerCalled, false)
+      assert.match(captured.stderr.join(''), /permanently deletes AutoOps metrics/)
+    })
+
+    it('puts confirmPrompt in the JSON error and leaves stderr parseable', async () => {
+      let handlerCalled = false
+      const cmd = defineCommand({
+        name: 'disconnect',
+        description: 'Disconnect a cluster',
+        intent: {
+          destructive: true,
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+        },
+        handler: () => { handlerCalled = true; return {} },
+      })
+      let err = ''
+      const captured = await captureDuring(async () => {
+        err = await captureErrAsync(cmd, ['--json'], [])
+      })
+      assert.equal(handlerCalled, false)
+      assert.equal(captured.stderr.join('').includes('AutoOps metrics'), false)
+      const parsed = JSON.parse(err) as { error: { code: string; message: string } }
+      assert.equal(parsed.error.code, 'confirmation_required')
+      assert.match(parsed.error.message, /Pass --yes/)
+      assert.match(parsed.error.message, /permanently deletes AutoOps metrics/)
+    })
+
     it('requiresConfirmation intent also triggers the guard', async () => {
       const cmd = defineCommand({
         name: 'reset',
@@ -151,6 +191,24 @@ describe('confirmation guard', { concurrency: false }, () => {
 
     beforeEach(() => { restore = _testSetIsTTY(false) })
     afterEach(() => { restore() })
+
+    it('prints confirmPrompt on stderr when --yes skips the prompt', async () => {
+      let handlerCalled = false
+      const cmd = defineCommand({
+        name: 'disconnect',
+        description: 'Disconnect a cluster',
+        intent: {
+          destructive: true,
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+        },
+        handler: () => { handlerCalled = true; throw new Error('stop_here') },
+      })
+      const captured = await captureDuring(async () => {
+        try { await invokeAsync(cmd, [], ['--yes']) } catch { /* handler stops before render */ }
+      })
+      assert.equal(handlerCalled, true)
+      assert.match(captured.stderr.join(''), /permanently deletes AutoOps metrics/)
+    })
 
     it('proceeds when --yes is passed', async () => {
       let handlerCalled = false
@@ -257,25 +315,40 @@ describe('confirmation guard', { concurrency: false }, () => {
     beforeEach(() => { restore = _testSetIsTTY(false) })
     afterEach(() => { restore() })
 
-    it('--dry-run skips confirmation and exits early', async () => {
+    it('--dry-run skips confirmation and exits early', async (t) => {
       let handlerCalled = false
       const cmd = defineCommand({
         name: 'delete',
         description: 'Delete a resource',
-        intent: { destructive: true },
+        intent: {
+          destructive: true,
+          warning: 'Disconnecting permanently deletes AutoOps metrics for this cluster.',
+        },
         input: { type: 'object', properties: {} },
         handler: () => { handlerCalled = true; return {} },
       })
-      let stdout = ''
-      const origWrite = process.stdout.write.bind(process.stdout)
-      process.stdout.write = (s: string | Uint8Array) => { stdout += s; return true }
-      try {
-        await invokeAsync(cmd, [], ['--dry-run'])
-      } finally {
-        process.stdout.write = origWrite
-      }
+      const out = capture(t)
+      await invokeAsync(cmd, [], ['--dry-run'])
       assert.equal(handlerCalled, false)
-      assert.match(stdout, /dry run/)
+      assert.match(out.stdout.join(''), /dry run/)
+      assert.equal(out.stderr.join('').includes('AutoOps metrics'), false)
     })
+  })
+})
+
+describe('ttyRequiredError', () => {
+  it('names each flag in a confirmation_required envelope', () => {
+    const err = ttyRequiredError(['--json', 'es-url'])
+    assert.equal(err.error.code, 'confirmation_required')
+    assert.match(err.error.message, /--json/)
+    assert.match(err.error.message, /--es-url/)
+    assert.match(err.error.message, /not a TTY/)
+  })
+
+  it('rejects empty, traversal, and query-string flag names as still printable', () => {
+    const err = ttyRequiredError(['', '../x', 'a?#b'])
+    assert.equal(err.error.code, 'confirmation_required')
+    assert.match(err.error.message, /--\.\.\/x/)
+    assert.match(err.error.message, /--a\?#b/)
   })
 })

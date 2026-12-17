@@ -23,7 +23,8 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import { loadAllKbApis } from '../../src/kb/apis.ts'
-import { parseTestFile, shouldSkipServerlessProject } from './parser.ts'
+import { parseTestFile, shouldSkipServerlessProject, shouldSkipStackVersion, stackSinceFor } from './parser.ts'
+import stackSince from './stack-since.json' with { type: 'json' }
 import { generateScript, generateRunner, type RunnerScript } from './generator.ts'
 const env = process.env['ELASTIC_ENVIRONMENT']
 const serverlessProject = process.env['ELASTIC_SERVERLESS_PROJECT']
@@ -425,8 +426,8 @@ const skippedFilesStack = new Set<string>([
   "security_entity_analytics_api_schedule_risk_engine_now.yml",
 
   // 9.5.3 has no GET/POST /api/observability/slos/_snapshot routes (9.6).
-  "slo_bulk_snapshot_op.yml",
-  "slo_get_snapshot_op.yml",
+  "slo_bulk_snapshot.yml",
+  "slo_get_snapshot.yml",
 
   // Feature or route gated off in this stack config (404 / not available with
   // current configuration).
@@ -501,6 +502,13 @@ for (const file of yamlFiles) {
 
   if (shouldSkipServerlessProject(testFile.requires, env, serverlessProject)) {
     console.log(`  skipped (serverless_project): ${file}`)
+    continue
+  }
+
+  const since = stackSinceFor(testFile, stackSince.kb)
+  if (since != null) testFile.requires.stackSince = since
+  if (env === 'stack' && shouldSkipStackVersion(testFile.requires, process.env['STACK_VERSION'])) {
+    console.log(`  skipped (stack_since ${testFile.requires.stackSince}): ${file}`)
     continue
   }
 

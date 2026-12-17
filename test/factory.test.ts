@@ -21,6 +21,7 @@ import { setResolvedConfig, _testResetConfig } from '../src/config/store.ts'
 import { YamlResponse } from '../src/lib/yaml-response.ts'
 import { formatTextResponse } from '../src/output.ts'
 import { Command } from 'commander'
+import { captureDuring } from './helpers/capture.ts'
 
 /** Build a JSON Schema for test use. */
 function jsonSchema(
@@ -245,6 +246,226 @@ describe('defineCommand', () => {
       await cmd.parseAsync(['ingest pipelines'], { from: 'user' })
       assert.equal(received.length, 1)
       assert.equal(received[0].arg, 'ingest pipelines')
+    })
+
+    describe('toInput', () => {
+      function searchCommand (received: ParsedResult[]): OpaqueCommandHandle {
+        const cmd = defineCommand({
+          name: 'search',
+          description: 'Search docs',
+          input: { type: 'object', properties: { query: { type: 'string' }, topic: { type: 'string' } }, required: ['query'], additionalProperties: false },
+          positionalArg: { name: 'query', description: 'Search query', required: false, toInput: (query) => ({ query }) },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        cmd.exitOverride()
+        cmd.configureOutput({ writeOut: () => {}, writeErr: () => {} })
+        return cmd
+      }
+
+      async function run (argv: string[], stdin = ''): Promise<{ received: ParsedResult[]; failed: boolean }> {
+        const received: ParsedResult[] = []
+        const restore = _testSetStdinReader(() => stdin)
+        let failed = false
+        try {
+          await searchCommand(received).parseAsync(argv, { from: 'user' })
+        } catch {
+          failed = true
+        } finally {
+          restore()
+          process.exitCode = 0
+        }
+        return { received, failed }
+      }
+
+      it('maps the positional value into the input before validation', async () => {
+        const { received, failed } = await run(['ingest pipelines'])
+        assert.equal(failed, false)
+        assert.deepEqual(received[0]?.input, { query: 'ingest pipelines' })
+      })
+
+      // Like inputKey: a silent precedence between the two is easy to miss.
+      it('errors when the positional and a flag fill the same field, also under --dry-run', async () => {
+        for (const extra of [[], ['--dry-run']]) {
+          const { received, failed } = await run(['positional', '--query', 'flag', ...extra])
+          assert.equal(failed, true, extra.join(' '))
+          assert.equal(received.length, 0)
+        }
+      })
+
+      it('merges the positional with flags for other fields', async () => {
+        const { received } = await run(['positional', '--topic', 'flag'])
+        assert.deepEqual(received[0]?.input, { query: 'positional', topic: 'flag' })
+      })
+
+      it('lets the positional win over JSON input, like a flag', async () => {
+        const { received } = await run(['positional'], '{"query":"json","topic":"json"}')
+        assert.deepEqual(received[0]?.input, { query: 'positional', topic: 'json' })
+      })
+
+      // Only an object can take the positional's fields; any other root is left for the schema to reject.
+      for (const root of ['null', '42', 'true', '[]', '["x"]', '"text"']) {
+        it(`rejects the JSON root ${root} instead of turning it into an object, also under --dry-run`, async () => {
+          // Flags must not rescue it either: they would otherwise merge into a fresh object.
+          for (const extra of [[], ['--dry-run'], ['--topic', 'flag'], ['--topic', 'flag', '--dry-run']]) {
+            const { received, failed } = await run(['positional', ...extra], root)
+            assert.equal(failed, true, `${root} ${extra.join(' ')}`)
+            assert.equal(received.length, 0)
+          }
+        })
+      }
+
+      // The schema has no required field, so a null root that reads as "no input" would pass and drop the positional.
+      it('rejects a null JSON root even when every input field is optional', async () => {
+        for (const extra of [[], ['--dry-run']]) {
+          const received: ParsedResult[] = []
+          const restore = _testSetStdinReader(() => 'null')
+          let failed = false
+          try {
+            const cmd = defineCommand({
+              name: 'list',
+              description: 'List',
+              input: { type: 'object', properties: { api: { type: 'string' } }, additionalProperties: false },
+              positionalArg: { name: 'api', description: 'API', required: false, toInput: (api) => ({ api }) },
+              handler: (parsed) => { received.push(parsed); return {} },
+            })
+            cmd.exitOverride()
+            cmd.configureOutput({ writeOut: () => {}, writeErr: () => {} })
+            await cmd.parseAsync(['elasticsearch', ...extra], { from: 'user' })
+          } catch {
+            failed = true
+          } finally {
+            restore()
+            process.exitCode = 0
+          }
+          assert.equal(failed, true, extra.join(' '))
+          assert.equal(received.length, 0)
+        }
+      })
+
+      it('still merges flags into a JSON object', async () => {
+        const { received, failed } = await run(['--query', 'flag'], '{"query":1}')
+        assert.equal(failed, false)
+        assert.deepEqual(received[0]?.input, { query: 'flag' })
+      })
+
+      it('fails validation without the value, also under --dry-run, before the handler runs', async () => {
+        for (const argv of [[], ['--dry-run']]) {
+          const { received, failed } = await run(argv)
+          assert.equal(failed, true, argv.join(' '))
+          assert.equal(received.length, 0)
+        }
+      })
+    })
+
+    // Only commands whose positional fills input fields are strict about the JSON root (#825 review).
+    describe('without a positional that fills input', () => {
+      async function runPlain (argv: string[], stdin: string): Promise<{ received: ParsedResult[]; failed: boolean }> {
+        const received: ParsedResult[] = []
+        const restore = _testSetStdinReader(() => stdin)
+        let failed = false
+        try {
+          const cmd = defineCommand({
+            name: 'create',
+            description: 'Create',
+            input: { type: 'object', properties: { name: { type: 'string' } }, additionalProperties: false },
+            handler: (parsed) => { received.push(parsed); return {} },
+          })
+          cmd.exitOverride()
+          cmd.configureOutput({ writeOut: () => {}, writeErr: () => {} })
+          await cmd.parseAsync(argv, { from: 'user' })
+        } catch {
+          failed = true
+        } finally {
+          restore()
+          process.exitCode = 0
+        }
+        return { received, failed }
+      }
+
+      it('still reads a null JSON root as no input', async () => {
+        const { received, failed } = await runPlain([], 'null')
+        assert.equal(failed, false)
+        assert.deepEqual(received[0]?.input, {})
+      })
+
+      for (const root of ['null', '42', 'true', '[]']) {
+        it(`still merges flags into the JSON root ${root}`, async () => {
+          const { received, failed } = await runPlain(['--name', 'x'], root)
+          assert.equal(failed, false)
+          assert.deepEqual(received[0]?.input, { name: 'x' })
+        })
+      }
+    })
+
+    describe('with inputKey', () => {
+      // Commands with an input schema read stdin when it is not a TTY; on Windows CI that read never ends.
+      let origIsTTY: boolean | undefined
+      beforeEach(() => {
+        origIsTTY = process.stdin.isTTY
+        Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true, writable: true })
+      })
+      afterEach(() => {
+        Object.defineProperty(process.stdin, 'isTTY', { value: origIsTTY, configurable: true, writable: true })
+      })
+
+      it('fills the named input field from the positional value before validation', async () => {
+        const received: ParsedResult[] = []
+        const cmd = defineCommand({
+          name: 'ask',
+          description: 'Ask',
+          input: jsonSchema({ message: { type: 'string' }, topic: { type: 'string' } }, ['message']),
+          positionalArg: { name: 'message', description: 'Message', required: false, inputKey: 'message' },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        await invokeAsync(cmd, ['why is it slow?', '--topic', 'checkout'])
+        assert.equal(received.length, 1)
+        assert.deepEqual(received[0].input, { message: 'why is it slow?', topic: 'checkout' })
+      })
+
+      it('still accepts the input field as a flag when the positional is omitted', async () => {
+        const received: ParsedResult[] = []
+        const cmd = defineCommand({
+          name: 'ask',
+          description: 'Ask',
+          input: jsonSchema({ message: { type: 'string' } }, ['message']),
+          positionalArg: { name: 'message', description: 'Message', required: false, inputKey: 'message' },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        await invokeAsync(cmd, ['--message', 'hi'])
+        assert.deepEqual(received[0].input, { message: 'hi' })
+      })
+
+      it('errors when the positional and its flag are both given', async () => {
+        const received: ParsedResult[] = []
+        const cmd = defineCommand({
+          name: 'ask',
+          description: 'Ask',
+          input: jsonSchema({ message: { type: 'string' } }, ['message']),
+          positionalArg: { name: 'message', description: 'Message', required: false, inputKey: 'message' },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        const err = await captureErrAsync(cmd, ['one', '--message', 'two'])
+        assert.equal(received.length, 0)
+        assert.match(err, /--message/)
+      })
+
+      it('emits input_validation_failed JSON when the positional and its flag are both given with --json', async () => {
+        const received: ParsedResult[] = []
+        const cmd = defineCommand({
+          name: 'ask',
+          description: 'Ask',
+          input: jsonSchema({ message: { type: 'string' } }, ['message']),
+          positionalArg: { name: 'message', description: 'Message', required: false, inputKey: 'message' },
+          handler: (parsed) => { received.push(parsed); return {} },
+        })
+        const { stdout, stderr, exitCode } = await invokeCapturingStreams(cmd, ['--json'], ['one', '--message', 'two'])
+        assert.equal(received.length, 0)
+        assert.equal(stdout, '')
+        assert.deepEqual(JSON.parse(stderr), {
+          error: { code: 'input_validation_failed', message: 'pass message either as an argument or as --message, not both' },
+        })
+        assert.equal(exitCode, 1)
+      })
     })
 
     it('sets parsed.arg to undefined when no positionalArg is declared', async () => {
@@ -1685,6 +1906,109 @@ describe('defineCommand', () => {
       assert.deepEqual(input.query, { term: 'canyon' })
     })
 
+    it('rejects malformed JSON on an object body flag before the handler runs', async () => {
+      const schema = jsonSchema({
+        index: { type: 'string', 'x-found-in': 'path' },
+        document: { type: 'object', 'x-found-in': 'body' },
+      })
+      let handlerCalled = false
+      const cmd = defineCommand({
+        name: 'index',
+        description: 'Index a document',
+        input: schema,
+        handler: () => { handlerCalled = true; return {} },
+      })
+      const err = await captureErrAsync(cmd, ['--index', 'test-idx', '--document', '{"name":"Alice"invalid}'])
+      assert.equal(handlerCalled, false)
+      assert.match(err, /--document: invalid JSON:/)
+    })
+
+    it('rejects empty, path, and query-like garbage on object flags', async () => {
+      const schema = jsonSchema({
+        document: { type: 'object', 'x-found-in': 'body' },
+      })
+      for (const raw of ['', '   ', '../', '?#', '{', 'not-json']) {
+        let handlerCalled = false
+        const cmd = defineCommand({
+          name: 'index',
+          description: 'Index a document',
+          input: schema,
+          handler: () => { handlerCalled = true; return {} },
+        })
+        const err = await captureErrAsync(cmd, ['--document', raw])
+        assert.equal(handlerCalled, false, `handler ran for ${JSON.stringify(raw)}`)
+        assert.match(err, /--document: invalid JSON:/, `expected invalid JSON for ${JSON.stringify(raw)}`)
+      }
+    })
+
+    it('keeps a plain string on a typeless object property', async () => {
+      const schema = jsonSchema({
+        document: { 'x-found-in': 'body', 'x-body-root': true },
+      })
+      const received: unknown[] = []
+      const cmd = defineCommand({
+        name: 'index',
+        description: 'Index a document',
+        input: schema,
+        handler: (parsed) => { received.push(parsed.input); return {} },
+      })
+      for (const raw of ['foo', '../', '?#']) {
+        received.length = 0
+        await invokeAsync(cmd, ['--document', raw])
+        assert.equal((received[0] as Record<string, unknown>).document, raw)
+      }
+    })
+
+    it('rejects broken JSON on a typeless object property', async () => {
+      const schema = jsonSchema({
+        document: { 'x-found-in': 'body' },
+      })
+      for (const raw of ['{"name":"Alice"invalid}', '{', '"unterminated']) {
+        let handlerCalled = false
+        const cmd = defineCommand({
+          name: 'index',
+          description: 'Index a document',
+          input: schema,
+          handler: () => { handlerCalled = true; return {} },
+        })
+        const err = await captureErrAsync(cmd, ['--document', raw])
+        assert.equal(handlerCalled, false, `handler ran for ${JSON.stringify(raw)}`)
+        assert.match(err, /--document: invalid JSON:/, `expected invalid JSON for ${JSON.stringify(raw)}`)
+      }
+    })
+
+    it('still accepts a valid object flag with surrounding whitespace', async () => {
+      const schema = jsonSchema({
+        document: { type: 'object', 'x-found-in': 'body' },
+      })
+      const received: unknown[] = []
+      const cmd = defineCommand({
+        name: 'index',
+        description: 'Index a document',
+        input: schema,
+        handler: (parsed) => { received.push(parsed.input); return {} },
+      })
+      await invokeAsync(cmd, ['--document', '  {"name":"Alice"}  '])
+      assert.deepEqual((received[0] as Record<string, unknown>).document, { name: 'Alice' })
+    })
+
+    it('emits input_validation_failed for malformed object JSON when --json is set', async () => {
+      const schema = jsonSchema({
+        document: { type: 'object', 'x-found-in': 'body' },
+      })
+      const cmd = defineCommand({
+        name: 'index',
+        description: 'Index a document',
+        input: schema,
+        handler: () => ({}),
+      })
+      const { stderr, exitCode } = await invokeCapturingStreams(cmd, ['--json'], ['--document', '{"name":"Alice"invalid}'])
+      const parsed = JSON.parse(stderr) as { error: { code: string, message: string } }
+      assert.equal(parsed.error.code, 'input_validation_failed')
+      assert.match(parsed.error.message, /--document: invalid JSON:/)
+      assert.equal(exitCode, 1)
+    })
+
     it('still validates path and query params strictly', async () => {
       const schema = jsonSchema({
         index: { type: 'string', 'x-found-in': 'path' },
@@ -1781,6 +2105,51 @@ describe('defineCommand', () => {
         await invokeAsync(cmd, ['--agents-ids', scalar])
         assert.deepEqual(captured, { agents_ids: [scalar] }, `scalar ${JSON.stringify(scalar)}`)
       }
+    })
+
+    describe('value-or-list query flags', () => {
+      const schema = jsonSchema({
+        tags: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], 'x-found-in': 'query' },
+      })
+      async function captureTags (argv: string[], repeatableQueryLists?: boolean): Promise<unknown> {
+        let captured: unknown
+        const cmd = defineCommand({
+          name: 'find-cases',
+          description: 'Find',
+          input: schema,
+          ...(repeatableQueryLists !== undefined ? { repeatableQueryLists } : {}),
+          handler: (parsed) => { captured = (parsed.input as Record<string, unknown>).tags; return {} },
+        })
+        await invokeAsync(cmd, argv)
+        return captured
+      }
+
+      it('with repeatableQueryLists, turns repeated flags and JSON string arrays into a list', async () => {
+        const cases: Array<[string[], unknown]> = [
+          [['--tags', 'a'], 'a'],
+          [['--tags', '2024'], '2024'],
+          [['--tags', 'true'], 'true'],
+          [['--tags', 'null'], 'null'],
+          [['--tags', 'a,b'], 'a,b'],
+          [['--tags', '{"a":1}'], '{"a":1}'],
+          [['--tags', '"quoted"'], '"quoted"'],
+          [['--tags', '[1,2]'], '[1,2]'],
+          [['--tags', '["a"]'], 'a'],
+          [['--tags', '["a","b"]'], ['a', 'b']],
+          [['--tags', '["a,b"]'], 'a,b'],
+          [['--tags', '["a,b","c"]'], ['a,b', 'c']],
+          [['--tags', 'a', '--tags', 'b'], ['a', 'b']],
+          [['--tags', '["a","b"]', '--tags', 'c'], ['a', 'b', 'c']],
+        ]
+        for (const [argv, expected] of cases) {
+          assert.deepEqual(await captureTags(argv, true), expected, argv.join(' '))
+        }
+      })
+
+      it('without repeatableQueryLists, keeps today\'s comma-joined string', async () => {
+        assert.equal(await captureTags(['--tags', 'a', '--tags', 'b']), 'a,b')
+        assert.equal(await captureTags(['--tags', '["a","b"]']), '["a","b"]')
+      })
     })
 
     it('wraps a scalar for oneOf(array, null) body flags', async () => {
@@ -2056,13 +2425,6 @@ describe('defineCommand', () => {
   })
 
   describe('handler return value and output', () => {
-    async function captureOutput(fn: () => Promise<void>): Promise<string> {
-      let out = ''
-      const restore = patchWrite(process.stdout, (s) => { out += s })
-      try { await fn() } finally { restore() }
-      return out
-    }
-
     async function invokeUnderRoot(cmd: OpaqueCommandHandle, rootArgv: string[], cmdArgv: string[]): Promise<string> {
       const { Command } = await import('commander')
       const prog = new Command('elastic')
@@ -2070,7 +2432,7 @@ describe('defineCommand', () => {
       prog.addCommand(cmd)
       prog.exitOverride()
       cmd.exitOverride()
-      return captureOutput(() => prog.parseAsync([...rootArgv, cmd.name(), ...cmdArgv], { from: 'user' }))
+      return stdoutDuring(() => prog.parseAsync([...rootArgv, cmd.name(), ...cmdArgv], { from: 'user' }))
     }
 
     it('factory writes handler return value as compact JSON when --json', async () => {
@@ -2239,16 +2601,128 @@ describe('defineCommand', () => {
     })
 
   })
+
+  describe('--no-validate', () => {
+    it('appears in help text for commands with an input schema', () => {
+      const cmd = defineCommand({
+        name: 'index',
+        description: 'Index a document',
+        input: { type: 'object', properties: { index: { type: 'string' } } },
+        handler: () => ({}),
+      })
+      assert.match(cmd.helpInformation(), /--no-validate/)
+    })
+
+    it('allows invalid input through when set', async () => {
+      let receivedInput: unknown
+      const cmd = defineCommand({
+        name: 'index',
+        description: 'Index a document',
+        input: {
+          type: 'object',
+          properties: { refresh: { type: 'string', enum: ['true', 'false', 'wait_for'] } },
+        },
+        handler: ({ input }) => { receivedInput = input; return {} },
+      })
+      const { writeFileSync } = await import('fs')
+      const { tmpdir } = await import('os')
+      const { join } = await import('path')
+      const filePath = join(tmpdir(), `no-validate-test-${Date.now()}.json`)
+      writeFileSync(filePath, JSON.stringify({ refresh: 'unknown_value' }))
+      await invokeUnderRoot(cmd, [], ['--no-validate', '--input-file', filePath])
+      assert.deepEqual(receivedInput, { refresh: 'unknown_value' })
+    })
+
+    it('outputs validation error without --no-validate', async () => {
+      const cmd = defineCommand({
+        name: 'index',
+        description: 'Index a document',
+        input: {
+          type: 'object',
+          properties: { refresh: { type: 'string', enum: ['true', 'false', 'wait_for'] } },
+        },
+        handler: () => ({}),
+      })
+      const { writeFileSync } = await import('fs')
+      const { tmpdir } = await import('os')
+      const { join } = await import('path')
+      const filePath = join(tmpdir(), `no-validate-test-${Date.now()}.json`)
+      writeFileSync(filePath, JSON.stringify({ refresh: 'unknown_value' }))
+      const err = await captureErrAsync(cmd, ['--input-file', filePath])
+      assert.match(err, /input validation failed/)
+    })
+
+    it('throws at definition time when user defines a --no-validate option', () => {
+      assert.throws(
+        () => defineCommand({
+          name: 'test',
+          description: 'Test',
+          options: [{ long: 'no-validate', description: 'Skip', type: 'boolean' }],
+          handler: () => ({}),
+        }),
+        (e: unknown) => {
+          assert.ok(e instanceof Error)
+          assert.match(e.message, /--no-validate is reserved/)
+          return true
+        },
+      )
+    })
+
+    it('throws at definition time when user defines a --validate option', () => {
+      assert.throws(
+        () => defineCommand({
+          name: 'test',
+          description: 'Test',
+          options: [{ long: 'validate', description: 'Skip', type: 'boolean' }],
+          handler: () => ({}),
+        }),
+        (e: unknown) => {
+          assert.ok(e instanceof Error)
+          assert.match(e.message, /--validate is reserved/)
+          return true
+        },
+      )
+    })
+
+    it('dry-run with --no-validate reports validation skipped in text mode', async () => {
+      const tmpDir = mkdtempSync(join(tmpdir(), 'elastic-cli-dryrun-noval-'))
+      const filePath = join(tmpDir, 'input.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'logs' }))
+      try {
+        const cmd = defineCommand({
+          name: 'search',
+          description: 'Search',
+          input: jsonSchema({ index: { type: 'string' } }, ['index']),
+          handler: () => ({}),
+        })
+        const out = await invokeUnderRoot(cmd, [], ['--dry-run', '--no-validate', '--input-file', filePath])
+        assert.match(out, /validation skipped/)
+      } finally {
+        rmSync(tmpDir, { recursive: true })
+      }
+    })
+
+    it('dry-run with --no-validate includes validationSkipped in JSON output', async () => {
+      const tmpDir = mkdtempSync(join(tmpdir(), 'elastic-cli-dryrun-noval-json-'))
+      const filePath = join(tmpDir, 'input.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'logs' }))
+      try {
+        const cmd = defineCommand({
+          name: 'search',
+          description: 'Search',
+          input: jsonSchema({ index: { type: 'string' } }, ['index']),
+          handler: () => ({}),
+        })
+        const out = await invokeUnderRoot(cmd, ['--json'], ['--dry-run', '--no-validate', '--input-file', filePath])
+        assert.deepEqual(JSON.parse(out), { success: true, validationSkipped: true })
+      } finally {
+        rmSync(tmpDir, { recursive: true })
+      }
+    })
+  })
 })
 
 describe('text output rendering', () => {
-  async function captureOutput(fn: () => Promise<unknown>): Promise<string> {
-    let out = ''
-    const restore = patchWrite(process.stdout, (s) => { out += s })
-    try { await fn() } finally { restore() }
-    return out
-  }
-
   async function invokeText(cmd: OpaqueCommandHandle, cmdArgv: string[] = []): Promise<string> {
     const { Command } = await import('commander')
     const prog = new Command('elastic')
@@ -2256,7 +2730,7 @@ describe('text output rendering', () => {
     prog.addCommand(cmd)
     prog.exitOverride()
     cmd.exitOverride()
-    return captureOutput(() => prog.parseAsync([cmd.name(), ...cmdArgv], { from: 'user' }))
+    return stdoutDuring(() => prog.parseAsync([cmd.name(), ...cmdArgv], { from: 'user' }))
   }
 
   describe('formatOutput callback', () => {
@@ -2325,7 +2799,7 @@ describe('text output rendering', () => {
       prog.addCommand(cmd)
       prog.exitOverride()
       cmd.exitOverride()
-      await captureOutput(() => prog.parseAsync(['--json', cmd.name()], { from: 'user' }))
+      await stdoutDuring(() => prog.parseAsync(['--json', cmd.name()], { from: 'user' }))
       assert.equal(called, false, 'formatOutput must not be called in JSON mode')
     })
 
@@ -2342,7 +2816,7 @@ describe('text output rendering', () => {
       prog.addCommand(cmd)
       prog.exitOverride()
       cmd.exitOverride()
-      const out = await captureOutput(() => prog.parseAsync(['--json', cmd.name()], { from: 'user' }))
+      const out = await stdoutDuring(() => prog.parseAsync(['--json', cmd.name()], { from: 'user' }))
       assert.deepEqual(JSON.parse(out), { ok: true })
     })
   })
@@ -2849,10 +3323,22 @@ describe('isCommandAllowed', () => {
     assert.equal(isCommandAllowed('stack.es.search', { profile: 'default' }), true)
   })
 
-  it('profile stack: allows all commands (no restriction)', () => {
+  it('profile stack: allows all commands except serverless-only ones', () => {
     assert.equal(isCommandAllowed('cloud.hosted.deployments.list', { profile: 'stack' }), true)
     assert.equal(isCommandAllowed('cloud.serverless.projects.search.list', { profile: 'stack' }), true)
     assert.equal(isCommandAllowed('anything.at.all', { profile: 'stack' }), true)
+    assert.equal(isCommandAllowed('nightshift.ask', { profile: 'stack' }), false)
+  })
+
+  it('profile serverless and default: allow nightshift commands', () => {
+    assert.equal(isCommandAllowed('nightshift.ask', { profile: 'serverless' }), true)
+    assert.equal(isCommandAllowed('nightshift.ask', { profile: 'default' }), true)
+  })
+
+  it('profile stack: an extra blocked entry still applies', () => {
+    const policy = { profile: 'stack' as const, blocked: ['stack.es.ml.*'] }
+    assert.equal(isCommandAllowed('stack.es.ml.get-records', policy), false)
+    assert.equal(isCommandAllowed('stack.es.search', policy), true)
   })
 
   it('profile + blocked: profile allows but blocked further restricts', () => {
@@ -3047,7 +3533,7 @@ describe('no Commander API leaks', () => {
   it('factory module exports only public API and test seam at runtime', async () => {
     const factory = await import('../src/factory.ts')
     const exported = Object.keys(factory)
-    assert.deepEqual(exported.sort(), ['RawJsonValue', '_testSetConfirmReader', '_testSetIsTTY', '_testSetStdinReader', 'commandPath', 'configureErrorOutput', 'configureJsonHelp', 'defineCommand', 'defineGroup', 'hideBlockedCommands', 'isCommandAllowed', 'isHidden', 'setHidden', 'stripTransportMeta', 'validateName'])
+    assert.deepEqual(exported.sort(), ['RawJsonValue', '_testSetConfirmReader', '_testSetIsTTY', '_testSetStdinReader', 'commandPath', 'configureErrorOutput', 'configureJsonHelp', 'defineCommand', 'defineGroup', 'hideBlockedCommands', 'isCommandAllowed', 'isHidden', 'setHidden', 'stripTransportMeta', 'ttyRequiredError', 'validateName'])
   })
 
   it('defineCommand return value requires no Commander import to use', () => {
@@ -3399,6 +3885,43 @@ describe('repeated flags', () => {
     assert.deepEqual(captured, { fields: ['title', 'status'] })
   })
 
+  it('object-or-string body flag parses a JSON object and keeps a plain string', async () => {
+    const schema = jsonSchema({
+      script: { anyOf: [{ type: 'object' }, { type: 'string' }], 'x-found-in': 'body' },
+    })
+    let captured: unknown
+    const cmd = defineCommand({
+      name: 'update-by-query',
+      description: 'Update by query',
+      input: schema,
+      handler: (parsed) => { captured = parsed.input; return {} },
+    })
+    const script = { source: 'ctx._source.age++', lang: 'painless' }
+    await invokeAsync(cmd, ['--script', JSON.stringify(script)])
+    assert.deepEqual(captured, { script })
+
+    await invokeAsync(cmd, ['--script', 'ctx._source.age++'])
+    assert.deepEqual(captured, { script: 'ctx._source.age++' })
+  })
+
+  it('object-or-string sort flag still parses field:direction pairs', async () => {
+    const schema = jsonSchema({
+      sort: {
+        anyOf: [{ type: 'string' }, { type: 'object' }, { type: 'array', items: { type: 'string' } }],
+        'x-found-in': 'body',
+      },
+    })
+    let captured: unknown
+    const cmd = defineCommand({
+      name: 'search',
+      description: 'Search',
+      input: schema,
+      handler: (parsed) => { captured = parsed.input; return {} },
+    })
+    await invokeAsync(cmd, ['--sort', 'views:desc,timestamp:asc'])
+    assert.deepEqual(captured, { sort: [{ views: 'desc' }, { timestamp: 'asc' }] })
+  })
+
   it('single-value union(string, array) body arg stays a string', async () => {
     const schema = jsonSchema({
       fields: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], 'x-found-in': 'body' },
@@ -3605,6 +4128,171 @@ describe('defineCommand schema input - passthrough validation', () => {
     } finally {
       restore()
     }
+  })
+
+  describe('rejectUnknownKeys (#801)', () => {
+    it('rejects an unknown top-level key from --input-file and names it', async () => {
+      const schema = jsonSchema({ index: { type: 'string', description: 'Index' } })
+      const filePath = join(tmpDir, 'reject-unknown.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'foo', aggs: { a: {} } }))
+      let called = false
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: () => { called = true; return {} },
+      })
+      const { Command } = await import('commander')
+      const prog = new Command('elastic')
+      prog.option('--json', 'output as JSON')
+      prog.addCommand(cmd)
+      prog.exitOverride()
+      cmd.exitOverride()
+      let thrown: unknown
+      const { stderr } = await captureStreams(async () => {
+        try {
+          await prog.parseAsync(['--json', cmd.name(), '--input-file', filePath], { from: 'user' })
+        } catch (e) {
+          thrown = e
+        }
+      })
+      const parsed = JSON.parse(stderr) as {
+        error: { code: string, issues: Array<{ code: string, path: Array<string | number>, message: string }> }
+      }
+      assert.equal(parsed.error.code, 'input_validation_failed')
+      assert.equal((thrown as { exitCode?: number } | undefined)?.exitCode, 1, 'must fail with exit code 1')
+      assert.equal(called, false, 'handler must not run on invalid input')
+      assert.equal(parsed.error.issues.length, 1)
+      const [issue] = parsed.error.issues
+      assert.equal(issue!.code, 'additionalProperties')
+      assert.match(issue!.message, /'aggs'/)
+    })
+
+    it('rejects an unknown top-level key from stdin', async () => {
+      const schema = jsonSchema({ index: { type: 'string', description: 'Index' } })
+      const restore = _testSetStdinReader(() => JSON.stringify({ index: 'foo', qeury: {} }))
+      Object.defineProperty(process.stdin, 'isTTY', { value: undefined, configurable: true, writable: true })
+      try {
+        const cmd = defineCommand({
+          name: 'search',
+          description: 'Search',
+          input: schema,
+          rejectUnknownKeys: true,
+          handler: () => ({}),
+        })
+        const err = await captureErrAsync(cmd, [])
+        assert.match(err, /input validation failed/)
+        assert.match(err, /'qeury'/)
+      } finally {
+        restore()
+      }
+    })
+
+    it('accepts input whose top-level keys are all declared', async () => {
+      const schema = jsonSchema({
+        index: { type: 'string', description: 'Index' },
+        query: { type: 'object', description: 'Query DSL' },
+      })
+      const filePath = join(tmpDir, 'reject-unknown-ok.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'foo', query: { term: { a: 'b' } } }))
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      await invokeAsync(cmd, ['--input-file', filePath])
+      assert.deepEqual(captured, { index: 'foo', query: { term: { a: 'b' } } })
+    })
+
+    it('does not check keys nested inside a declared field', async () => {
+      const schema = jsonSchema({ query: { type: 'object', description: 'Query DSL' } })
+      const filePath = join(tmpDir, 'reject-unknown-nested.json')
+      writeFileSync(filePath, JSON.stringify({ query: { anything: { goes: 1 } } }))
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      await invokeAsync(cmd, ['--input-file', filePath])
+      assert.deepEqual(captured, { query: { anything: { goes: 1 } } })
+    })
+
+    it('accepts a key hidden by the availability target, still rejects unknown keys', async () => {
+      // The ES builder sends every schema property, so a version-gated key must not become "unknown".
+      const input = {
+        type: 'object',
+        properties: {
+          query: { type: 'string', 'x-availability': { stack: { since: '7.0.0' } } },
+          time_zone: { type: 'string', 'x-availability': { stack: { since: '9.4.0' } } },
+        },
+      }
+      const target = [9, 2] as import('../src/lib/availability.ts').AvailabilityTarget
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'query',
+        description: 'Query',
+        input,
+        target,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      const okPath = join(tmpDir, 'reject-unknown-gated.json')
+      writeFileSync(okPath, JSON.stringify({ query: 'FROM i', time_zone: 'UTC' }))
+      await invokeAsync(cmd, ['--input-file', okPath])
+      assert.deepEqual(captured, { query: 'FROM i', time_zone: 'UTC' })
+
+      const badCmd = defineCommand({
+        name: 'query',
+        description: 'Query',
+        input,
+        target,
+        rejectUnknownKeys: true,
+        handler: () => ({}),
+      })
+      const badPath = join(tmpDir, 'reject-unknown-gated-bad.json')
+      writeFileSync(badPath, JSON.stringify({ query: 'FROM i', tz: 'UTC' }))
+      const err = await captureErrAsync(badCmd, ['--input-file', badPath])
+      assert.match(err, /'tz'/)
+    })
+
+    it('leaves a schema with its own additionalProperties untouched', async () => {
+      const schema = { ...jsonSchema({ index: { type: 'string', description: 'Index' } }), additionalProperties: true }
+      const filePath = join(tmpDir, 'reject-unknown-open.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'foo', extra: 1 }))
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      await invokeAsync(cmd, ['--input-file', filePath])
+      assert.deepEqual(captured, { index: 'foo', extra: 1 })
+    })
+
+    it('--no-validate skips the check', async () => {
+      const schema = jsonSchema({ index: { type: 'string', description: 'Index' } })
+      const filePath = join(tmpDir, 'reject-unknown-novalidate.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'foo', bogus: 1 }))
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      await invokeAsync(cmd, ['--input-file', filePath, '--no-validate'])
+      assert.equal((captured as Record<string, unknown>).bogus, 1)
+    })
   })
 })
 describe('defineCommand schema input - JSON + CLI merge', () => {
@@ -3836,6 +4524,41 @@ describe('JSON schema in help output', () => {
       assert.ok(parsed !== null, 'output was not valid JSON')
     })
 
+    it('emits additionalProperties: false only when rejectUnknownKeys is set (#801)', async () => {
+      const make = (reject: boolean): OpaqueCommandHandle => defineCommand({
+        name: 'search',
+        description: 'Search an index',
+        input: jsonSchema({ index: { type: 'string' } }, ['index']),
+        ...(reject ? { rejectUnknownKeys: true } : {}),
+        handler: () => ({}),
+      })
+      const closed = (await captureJsonHelp(make(true))).parsed as Record<string, unknown>
+      assert.equal(closed['additionalProperties'], false)
+      const open = (await captureJsonHelp(make(false))).parsed as Record<string, unknown>
+      assert.equal(open['additionalProperties'], undefined)
+    })
+
+    it('closed help root still lists keys hidden by the availability target (#801)', async () => {
+      // Validation accepts hidden keys, so help must not claim they are forbidden.
+      const cmd = defineCommand({
+        name: 'query',
+        description: 'Query',
+        input: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            time_zone: { type: 'string', 'x-availability': { stack: { since: '9.4.0' } } },
+          },
+        },
+        target: [9, 2] as import('../src/lib/availability.ts').AvailabilityTarget,
+        rejectUnknownKeys: true,
+        handler: () => ({}),
+      })
+      const schema = (await captureJsonHelp(cmd)).parsed as Record<string, unknown>
+      assert.equal(schema['additionalProperties'], false)
+      assert.ok('time_zone' in (schema['properties'] as Record<string, unknown>))
+    })
+
     it('JSON output is the raw schema with type and properties at the top level', async () => {
       const cmd = defineCommand({
         name: 'search',
@@ -4050,27 +4773,14 @@ async function captureErrAsync(handle: OpaqueCommandHandle, argv: string[]): Pro
   return err
 }
 
-/**
- * Temporarily captures string writes to a process stream, returning a restore fn.
- * Non-string chunks (e.g. the node:test v8 reporter's serialized Buffers) are
- * forwarded to the real stream so the test-runner IPC channel is never corrupted
- * when this runs inside a spawned test subprocess.
- */
-function patchWrite (stream: NodeJS.WriteStream, sink: (s: string) => void): () => void {
-  const orig = stream.write.bind(stream)
-  stream.write = (chunk: unknown, ...args: unknown[]) => {
-    if (typeof chunk === 'string') { sink(chunk); return true }
-    return Reflect.apply(orig, stream, [chunk, ...args]) as boolean
-  }
-  return () => { stream.write = orig }
+/** captures everything written to process.stdout during fn(); rejects if fn does */
+async function stdoutDuring(fn: () => unknown): Promise<string> {
+  return (await captureDuring(fn)).stdout.join('')
 }
 
 /** captures everything written to process.stdout during fn(), even if fn throws */
 async function captureStdout(fn: () => Promise<unknown>): Promise<string> {
-  let out = ''
-  const restore = patchWrite(process.stdout, (s) => { out += s })
-  try { await fn() } catch { /* swallow — caller inspects captured output */ } finally { restore() }
-  return out
+  return stdoutDuring(async () => { try { await fn() } catch { /* swallow — caller inspects captured output */ } })
 }
 
 /** mounts a command under a root program with --json and captures stdout */
@@ -4086,24 +4796,21 @@ async function invokeUnderRoot(cmd: OpaqueCommandHandle, rootArgv: string[], cmd
 
 /** captures stdout, stderr, and exitCode separately */
 async function captureStreams(fn: () => Promise<void>): Promise<{ stdout: string, stderr: string, exitCode: number }> {
-  let stdout = ''
-  let stderr = ''
-  let exitCode: number
+  let exitCode = 0
   const origExitCode = process.exitCode
   process.exitCode = 0
-  const restoreOut = patchWrite(process.stdout, (s) => { stdout += s })
-  const restoreErr = patchWrite(process.stderr, (s) => { stderr += s })
-  try {
-    await fn()
-  } catch {
-    /* swallow -- caller inspects captured output */
-  } finally {
-    exitCode = process.exitCode ?? 0
-    restoreOut()
-    restoreErr()
-    process.exitCode = origExitCode as typeof process.exitCode
-  }
-  return { stdout, stderr, exitCode }
+  const { stdout, stderr } = await captureDuring(async () => {
+    try {
+      await fn()
+    } catch {
+      /* swallow -- caller inspects captured output */
+    } finally {
+      exitCode = process.exitCode ?? 0
+      // Bun ignores `process.exitCode = undefined`, which would leak this command's exit code.
+      process.exitCode = origExitCode ?? 0
+    }
+  })
+  return { stdout: stdout.join(''), stderr: stderr.join(''), exitCode }
 }
 
 /** mounts a command under a root program and captures stdout, stderr, exitCode */
@@ -4120,6 +4827,131 @@ async function invokeCapturingStreams(
   cmd.exitOverride()
   return captureStreams(() => prog.parseAsync([...rootArgv, cmd.name(), ...cmdArgv], { from: 'user' }))
 }
+
+describe('JSON schema in help output -- availability filtering', () => {
+  async function captureJsonHelp (cmd: OpaqueCommandHandle): Promise<Record<string, unknown>> {
+    const prog = new Command('elastic')
+    prog.option('--json', 'output as JSON')
+    prog.addCommand(cmd as unknown as InstanceType<typeof Command>)
+    prog.exitOverride()
+    ;(cmd as unknown as InstanceType<typeof Command>).exitOverride()
+    let out = ''
+    ;(cmd as unknown as InstanceType<typeof Command>).configureOutput({ writeOut: (s: string) => { out += s } })
+    try {
+      await prog.parseAsync(['--json', cmd.name(), '--help'], { from: 'user' })
+    } catch { /* exitOverride on --help */ }
+    return JSON.parse(out) as Record<string, unknown>
+  }
+
+  it('no target → all properties present in schema output', async () => {
+    const cmd = defineCommand({
+      name: 'search',
+      description: 'Search',
+      input: {
+        type: 'object',
+        properties: {
+          index: { type: 'string', 'x-availability': { stack: {} } },
+          size: { type: 'number', 'x-availability': { serverless: {} } },
+        },
+      },
+      handler: () => ({}),
+    })
+    const schema = await captureJsonHelp(cmd)
+    const props = schema['properties'] as Record<string, unknown>
+    assert.ok('index' in props, 'stack prop must appear with no target')
+    assert.ok('size' in props, 'serverless prop must appear with no target')
+  })
+
+  it('serverless target → excluded stack-only properties absent from schema output', async () => {
+    const cmd = defineCommand({
+      name: 'search',
+      description: 'Search',
+      input: {
+        type: 'object',
+        properties: {
+          index: { type: 'string', 'x-availability': { stack: {} } },
+          size: { type: 'number', 'x-availability': { serverless: {} } },
+        },
+        required: ['index', 'size'],
+      },
+      target: 'serverless' as import('../src/lib/availability.ts').AvailabilityTarget,
+      handler: () => ({}),
+    })
+    const schema = await captureJsonHelp(cmd)
+    const props = schema['properties'] as Record<string, unknown>
+    assert.ok(!('index' in props), 'stack-only prop must be absent for serverless target')
+    assert.ok('size' in props, 'serverless prop must remain for serverless target')
+  })
+
+  it('with target → required array pruned for excluded properties', async () => {
+    const cmd = defineCommand({
+      name: 'search',
+      description: 'Search',
+      input: {
+        type: 'object',
+        properties: {
+          index: { type: 'string', 'x-availability': { stack: {} } },
+          size: { type: 'number', 'x-availability': { serverless: {} } },
+        },
+        required: ['index', 'size'],
+      },
+      target: 'serverless' as import('../src/lib/availability.ts').AvailabilityTarget,
+      handler: () => ({}),
+    })
+    const schema = await captureJsonHelp(cmd)
+    const required = schema['required'] as string[]
+    assert.ok(Array.isArray(required))
+    assert.ok(!required.includes('index'), 'excluded prop must be pruned from required')
+    assert.ok(required.includes('size'), 'available prop must remain in required')
+  })
+
+  it('with target → JSON input containing an unavailable property is rejected, handler not called', async () => {
+    const restore = _testSetStdinReader(() => JSON.stringify({ index: 'x', size: 5 }))
+    try {
+      const received: ParsedResult[] = []
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: {
+          type: 'object',
+          properties: {
+            index: { type: 'string', 'x-availability': { stack: {} } },
+            size: { type: 'number', 'x-availability': { serverless: {} } },
+          },
+          additionalProperties: false,
+        },
+        target: 'serverless' as import('../src/lib/availability.ts').AvailabilityTarget,
+        handler: (parsed) => { received.push(parsed); return {} },
+      })
+      const err = await captureErrAsync(cmd, ['--input-file', '-'])
+      assert.match(err, /input validation failed/i)
+      assert.equal(received.length, 0)
+    } finally {
+      restore()
+    }
+  })
+
+  it('stack target → version-gated properties absent from schema output', async () => {
+    const cmd = defineCommand({
+      name: 'search',
+      description: 'Search',
+      input: {
+        type: 'object',
+        properties: {
+          knn: { type: 'object', 'x-availability': { stack: { since: '9.4.0' } } },
+          query: { type: 'object', 'x-availability': { stack: { since: '7.0.0' } } },
+        },
+      },
+      target: [9, 2] as import('../src/lib/availability.ts').AvailabilityTarget,
+      handler: () => ({}),
+    })
+    const schema = await captureJsonHelp(cmd)
+    const props = schema['properties'] as Record<string, unknown>
+    assert.ok(!('knn' in props), 'future version prop must be absent for target 9.2')
+    assert.ok('query' in props, 'old version prop must remain for target 9.2')
+  })
+})
+
 
 describe('error result detection', () => {
   it('error result in JSON mode goes to stderr with non-zero exit', async () => {
@@ -4365,14 +5197,7 @@ describe('YAML response rendering', () => {
     prog.addCommand(cmd)
     prog.exitOverride()
     cmd.exitOverride()
-    let out = ''
-    const restore = patchWrite(process.stdout, (s) => { out += s })
-    try {
-      await prog.parseAsync([...rootArgv, cmd.name()], { from: 'user' })
-    } finally {
-      restore()
-    }
-    return out
+    return stdoutDuring(() => prog.parseAsync([...rootArgv, cmd.name()], { from: 'user' }))
   }
 
   const yamlBody = 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: agent\n'

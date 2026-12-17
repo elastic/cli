@@ -26,6 +26,10 @@ import { apiManifest, loadEsApi, loadAllEsApis } from '../../src/es/apis.ts'
 import { kbApiManifest, loadKbApi, loadAllKbApis } from '../../src/kb/apis.ts'
 import { loadCloudApis } from '../../src/cloud/apis.ts'
 import { loadServerlessApis } from '../../src/cloud/serverless-apis.ts'
+import { loadAutoOpsApis } from '../../src/cloud/auto-ops-apis.ts'
+import { loadCloudConnectApis } from '../../src/cloud/cloud-connect-apis.ts'
+import { autoOpsManifest } from '@elastic/schemas/auto-ops/tools/manifest.js'
+import { cloudConnectManifest } from '@elastic/schemas/cloud-connect/tools/manifest.js'
 
 /** Builds an actionable failure message for a command-count pin. Names what changed and
  * warns against reflexively updating the expected count. */
@@ -61,7 +65,7 @@ describe('manifest/definition parity (upstream drift guard)', () => {
     })
 
     it('pins the es command count', () => {
-      const expected = 573
+      const expected = 589
       assert.equal(apiManifest.length, expected, countDriftMessage('es', expected, apiManifest.length))
     })
   })
@@ -90,7 +94,7 @@ describe('manifest/definition parity (upstream drift guard)', () => {
     })
 
     it('pins the kb command count', () => {
-      const expected = 667
+      const expected = 786
       assert.equal(kbApiManifest.length, expected, countDriftMessage('kb', expected, kbApiManifest.length))
     })
 
@@ -118,7 +122,7 @@ describe('manifest/definition parity (upstream drift guard)', () => {
   // loaded count still catches an upstream add/remove going unnoticed.
   describe('cloud', () => {
     it('pins the cloud command count', async () => {
-      const expected = 114
+      const expected = 115
       const actual = (await loadCloudApis()).length
       assert.equal(actual, expected, countDriftMessage('cloud', expected, actual))
     })
@@ -126,9 +130,35 @@ describe('manifest/definition parity (upstream drift guard)', () => {
 
   describe('serverless', () => {
     it('pins the serverless command count', async () => {
-      const expected = 41
+      const expected = 55
       const actual = (await loadServerlessApis()).length
       assert.equal(actual, expected, countDriftMessage('serverless', expected, actual))
+    })
+  })
+
+  describe('auto-ops', () => {
+    it('every manifest entry resolves to a loaded definition and vice versa', async () => {
+      const loaded = (await loadAutoOpsApis()).map((d) => `${d.namespace}.${d.name}`).sort()
+      assert.deepEqual(loaded, autoOpsManifest.map((m) => m.id).sort())
+    })
+
+    it('pins the auto-ops command count', async () => {
+      const expected = 2
+      const actual = (await loadAutoOpsApis()).length
+      assert.equal(actual, expected, countDriftMessage('auto-ops', expected, actual))
+    })
+  })
+
+  describe('cloud-connect', () => {
+    it('every manifest entry resolves to a loaded definition and vice versa', async () => {
+      const loaded = (await loadCloudConnectApis()).map((d) => `${d.namespace}.${d.name}`).sort()
+      assert.deepEqual(loaded, cloudConnectManifest.map((m) => m.id).sort())
+    })
+
+    it('pins the cloud connect command count', async () => {
+      const expected = 12
+      const actual = (await loadCloudConnectApis()).length
+      assert.equal(actual, expected, countDriftMessage('cloud-connect', expected, actual))
     })
   })
 })

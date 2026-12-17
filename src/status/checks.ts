@@ -104,7 +104,12 @@ async function pingService (
   }
   if (!response.ok) return { ok: false, error: classifyHttp(response.status), status: response.status }
 
-  const text = await response.text()
+  let text: string
+  try {
+    text = await response.text()
+  } catch (err) {
+    return { ok: false, error: classifyNetwork(err) }
+  }
   if (text.length === 0) return { ok: true, body: {} }
   try {
     return { ok: true, body: JSON.parse(text) }
@@ -231,4 +236,67 @@ export async function checkCloud (
   const result = await pingService(block.url, '/api/v1/user', block.auth, fetchFn)
   if (!result.ok) return { ok: false, url: block.url, error: result.error }
   return { ok: true, url: block.url }
+}
+
+/** Outcome of {@link sniffVersion}: the detected version string or a classified error. */
+export type SniffResult = { ok: true, value: string } | { ok: false, error: string }
+
+/**
+ * Detects a service's version: `GET /` for Elasticsearch, `GET /api/status` for Kibana.
+ *
+ * Returns `serverless` when the response self-identifies via `version.build_flavor`,
+ * otherwise the leading `MAJOR.MINOR[.PATCH]` of `version.number` (prerelease suffixes dropped).
+ */
+export async function sniffVersion (
+  service: 'elasticsearch' | 'kibana',
+  block: ServiceBlock,
+  fetchFn: typeof fetch = globalThis.fetch,
+): Promise<SniffResult> {
+  const path = service === 'elasticsearch' ? '/' : '/api/status'
+  const result = await pingService(block.url, path, block.auth, fetchFn)
+  if (!result.ok) return { ok: false, error: result.error }
+
+  const unexpected: SniffResult = { ok: false, error: 'unexpected response' }
+  const body = result.body as { version?: { build_flavor?: unknown, number?: unknown } } | null
+  const version = body?.version
+  if (version == null || typeof version !== 'object') return unexpected
+  if (version.build_flavor === 'serverless') return { ok: true, value: 'serverless' }
+  if (typeof version.number !== 'string') return unexpected
+
+  const semver = /^\d+\.\d+(\.\d+)?/.exec(version.number)
+  return semver == null ? unexpected : { ok: true, value: semver[0] }
+}
+
+const SAML_CALLBACK = '/api/security/saml/callback'
+const SNIFF_TIMEOUT_MS = 5000
+
+/**
+ * Finds the Kibana URL for an Elasticsearch cluster from its SAML realms. A realm's
+ * `sp.acs` is Kibana's SAML callback, so its origin is Kibana's public URL. Elastic
+ * Cloud Hosted configures these as node settings, visible only via `include_defaults`.
+ * Prefers Cloud's managed `cloud-saml-kibana` realm over custom domains on other realms.
+ */
+export async function sniffKibanaUrl (
+  block: ServiceBlock,
+  fetchFn: typeof fetch = globalThis.fetch,
+): Promise<SniffResult> {
+  const query = '?include_defaults=true&filter_path=defaults.xpack.security.authc.realms.saml.*.sp.acs'
+  // Best-effort lookup: the signal also bounds the body read, so a stalled cluster can't hang callers.
+  const timed = ((input, init) => fetchFn(input, { ...init, signal: AbortSignal.timeout(SNIFF_TIMEOUT_MS) })) as typeof fetch
+  const result = await pingService(block.url, `/_cluster/settings${query}`, block.auth, timed)
+  if (!result.ok) return { ok: false, error: result.error }
+
+  const realms = (result.body as { defaults?: { xpack?: { security?: { authc?: { realms?: { saml?: Record<string, { sp?: { acs?: unknown } }> } } } } } } | null)
+    ?.defaults?.xpack?.security?.authc?.realms?.saml ?? {}
+  const { 'cloud-saml-kibana': cloud, ...others } = realms
+  for (const realm of [cloud, ...Object.values(others)]) {
+    const acs = realm?.sp?.acs
+    if (typeof acs !== 'string' || !acs.endsWith(SAML_CALLBACK)) continue
+    let url: URL
+    try { url = new URL(acs) } catch { continue }
+    if (url.protocol === 'https:' || url.protocol === 'http:') {
+      return { ok: true, value: url.origin + url.pathname.slice(0, -SAML_CALLBACK.length) }
+    }
+  }
+  return { ok: false, error: 'no Kibana SAML realm found' }
 }

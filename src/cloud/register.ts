@@ -10,6 +10,8 @@ import type { CloudApiDefinition } from './types.ts'
 import { validateCloudApiDefinition, buildCloudJsonSchema } from './types.ts'
 import { loadCloudApis } from './apis.ts'
 import { loadServerlessApis } from './serverless-apis.ts'
+import { loadAutoOpsApis } from './auto-ops-apis.ts'
+import { loadCloudConnectApis } from './cloud-connect-apis.ts'
 
 import { createCloudHandler, isCreateProjectCommand } from './handler.ts'
 import {
@@ -18,6 +20,7 @@ import {
   readCredentialPolicyOptions,
 } from './credentials.ts'
 import type { HandlerResult, ParsedResult } from '../factory.ts'
+import type { CommandIntent } from '../factory-core.ts'
 import { YamlResponse } from '../lib/yaml-response.ts'
 
 /**
@@ -30,6 +33,7 @@ export const PROJECT_NAMESPACES: Record<string, string> = {
   'elasticsearch-projects': 'search',
   'observability-projects': 'observability',
   'security-projects': 'security',
+  'vectordb-projects': 'vectordb',
 }
 
 /**
@@ -41,15 +45,6 @@ export const PROJECT_NAMESPACES: Record<string, string> = {
  * pulling in the Cloud API definition modules.
  */
 import { PROMOTED_NAMESPACES } from './constants.ts'
-
-/**
- * Serverless namespaces whose commands are merged into a single `cross-project`
- * group rather than exposed as two separate namespaces.
- */
-export const CROSS_PROJECT_NAMESPACES = new Set<string>([
-  'linked-projects',
-  'linked-candidate-projects',
-])
 
 /**
  * Display name overrides for hosted namespaces.
@@ -69,9 +64,12 @@ export const SERVERLESS_NAMESPACES = new Set<string>([
   'security-projects',
   'regions',
   'traffic-filters',
-  'linked-projects',
-  'linked-candidate-projects',
+  'capabilities',
+  'vectordb-projects',
 ])
+
+/** AutoOps namespaces that belong under `cloud monitoring` (Elastic Cloud Monitoring API). */
+export const MONITORING_NAMESPACES = new Set<string>(['insights'])
 
 /**
  * Strips the project-type identifier from a codegen command name to produce
@@ -109,6 +107,16 @@ function checkDuplicates (defs: CloudApiDefinition[], namespace: string): void {
   }
 }
 
+const CLOUD_CONNECT_DISCONNECT_WARNING =
+  'Disconnecting permanently deletes AutoOps metrics for this cluster.'
+
+function leafIntent (def: CloudApiDefinition): CommandIntent {
+  if (def.method === 'DELETE' && def.path.startsWith('/api/v1/cloud-connected/clusters/')) {
+    return { destructive: def.destructive, warning: CLOUD_CONNECT_DISCONNECT_WARNING }
+  }
+  return { destructive: def.destructive }
+}
+
 function buildFlatLeaf (def: CloudApiDefinition): OpaqueCommandHandle {
   const schema = buildCloudJsonSchema(def)
   return defineCommand({
@@ -117,7 +125,7 @@ function buildFlatLeaf (def: CloudApiDefinition): OpaqueCommandHandle {
     input: schema,
     readOnly: def.method === 'GET',
     handler: createCloudHandler(def),
-    intent: { destructive: def.destructive },
+    intent: leafIntent(def),
   })
 }
 
@@ -176,7 +184,7 @@ function buildServerlessTypeGroup (
       (cmd as Command)
         .option('--save-as <name>', 'store returned credentials in the OS keychain and upsert a context of this name')
         .option('--credentials-file <path>', 'write credentials to a standalone YAML config fragment at this path (0600)')
-        .option('--config-file <path>', 'override the config file written by --save-as (defaults to ~/.elasticrc.yml)')
+        .option('--config-file <path>', 'override the config file written by --save-as (defaults to the discovered ~/.elasticrc* file)')
         .option('--force', 'overwrite an existing context (--save-as) or file (--credentials-file)')
         .option('--show-credentials', 'print credentials in plain text (default: redacted)')
     }
@@ -202,7 +210,6 @@ function buildHostedGroup (defs: CloudApiDefinition[]): OpaqueCommandHandle {
 
 function buildServerlessGroup (defs: CloudApiDefinition[]): OpaqueCommandHandle {
   const projectDefs = new Map<string, CloudApiDefinition[]>()
-  const crossProjectDefs: CloudApiDefinition[] = []
   const otherDefs = new Map<string, CloudApiDefinition[]>()
 
   for (const def of defs) {
@@ -210,8 +217,6 @@ function buildServerlessGroup (defs: CloudApiDefinition[]): OpaqueCommandHandle 
       let group = projectDefs.get(def.namespace)
       if (group == null) { group = []; projectDefs.set(def.namespace, group) }
       group.push(def)
-    } else if (CROSS_PROJECT_NAMESPACES.has(def.namespace)) {
-      crossProjectDefs.push(def)
     } else {
       let group = otherDefs.get(def.namespace)
       if (group == null) { group = []; otherDefs.set(def.namespace, group) }
@@ -230,15 +235,6 @@ function buildServerlessGroup (defs: CloudApiDefinition[]): OpaqueCommandHandle 
     children.push(defineGroup({ name: 'projects', description: 'Manage Serverless projects' }, ...typeGroups))
   }
 
-  // Merge linked-projects + linked-candidate-projects into cross-project
-  if (crossProjectDefs.length > 0) {
-    checkDuplicates(crossProjectDefs, 'cross-project')
-    children.push(defineGroup(
-      { name: 'cross-project', description: 'Serverless cross-project commands' },
-      ...crossProjectDefs.map(buildFlatLeaf),
-    ))
-  }
-
   children.push(...buildFlatNamespaceGroups(otherDefs, 'Serverless'))
 
   return defineGroup({ name: 'serverless', description: 'Manage Elastic Serverless projects and resources' }, ...children)
@@ -248,20 +244,32 @@ interface PartitionedDefinitions {
   promoted: Map<string, CloudApiDefinition[]>
   hosted: CloudApiDefinition[]
   serverless: CloudApiDefinition[]
+  monitoring: Map<string, CloudApiDefinition[]>
+  connected: Map<string, CloudApiDefinition[]>
 }
 
-function partitionDefinitions (definitions: CloudApiDefinition[]): PartitionedDefinitions {
+function partitionDefinitions (definitions: CloudApiDefinition[], connectedDefs: Set<CloudApiDefinition>): PartitionedDefinitions {
   const promoted = new Map<string, CloudApiDefinition[]>()
   const hosted: CloudApiDefinition[] = []
   const serverless: CloudApiDefinition[] = []
+  const monitoring = new Map<string, CloudApiDefinition[]>()
+  const connected = new Map<string, CloudApiDefinition[]>()
 
   for (const def of definitions) {
-    if (PROMOTED_NAMESPACES.has(def.namespace)) {
+    if (connectedDefs.has(def)) {
+      let group = connected.get(def.namespace)
+      if (group == null) { group = []; connected.set(def.namespace, group) }
+      group.push(def)
+    } else if (PROMOTED_NAMESPACES.has(def.namespace)) {
       let group = promoted.get(def.namespace)
       if (group == null) {
         group = []
         promoted.set(def.namespace, group)
       }
+      group.push(def)
+    } else if (MONITORING_NAMESPACES.has(def.namespace)) {
+      let group = monitoring.get(def.namespace)
+      if (group == null) { group = []; monitoring.set(def.namespace, group) }
       group.push(def)
     } else if (SERVERLESS_NAMESPACES.has(def.namespace)) {
       serverless.push(def)
@@ -270,7 +278,7 @@ function partitionDefinitions (definitions: CloudApiDefinition[]): PartitionedDe
     }
   }
 
-  return { promoted, hosted, serverless }
+  return { promoted, hosted, serverless, monitoring, connected }
 }
 
 /**
@@ -309,24 +317,34 @@ async function wrapWithCredentialPolicy (
  *   both Hosted and Serverless.
  * - **`cloud hosted <namespace> <command>`** for Hosted-specific APIs (deployments,
  *   deployment-templates, extensions, stack versions, etc.).
+ * - **`cloud monitoring <namespace> <command>`** for AutoOps (Elastic Cloud
+ *   Monitoring) APIs, e.g. `cloud monitoring insights search-insights`.
+ * - **`cloud connected <namespace> <command>`** for Cloud Connect APIs, e.g.
+ *   `cloud connected clusters list-clusters`.
  * - **`cloud serverless <...>`** for Serverless APIs. Project namespaces are
  *   restructured into `serverless projects <type> <action>` (e.g.
  *   `serverless projects search list`); other namespaces (regions, traffic-filters, …)
  *   remain as flat groups with their codegen command names.
  *
  * @param definitions - flat array of API definitions; defaults to the full built-in
- *   registry (hosted + serverless APIs combined), loaded on demand.
+ *   registry (hosted + serverless + AutoOps + Cloud Connect APIs), loaded on demand.
  * @returns an `OpaqueCommandHandle` for the top-level `cloud` group.
  */
 export async function registerCloudCommands (
   definitions?: CloudApiDefinition[],
 ): Promise<OpaqueCommandHandle> {
-  const allDefs = definitions ?? [...(await loadCloudApis()), ...(await loadServerlessApis())]
+  const connectedDefs = definitions == null ? await loadCloudConnectApis() : []
+  const allDefs = definitions ?? [
+    ...(await loadCloudApis()),
+    ...(await loadServerlessApis()),
+    ...(await loadAutoOpsApis()),
+    ...connectedDefs,
+  ]
   for (const def of allDefs) {
     validateCloudApiDefinition(def)
   }
 
-  const { promoted, hosted, serverless } = partitionDefinitions(allDefs)
+  const { promoted, hosted, serverless, monitoring, connected } = partitionDefinitions(allDefs, new Set(connectedDefs))
   const promotedGroups = buildFlatNamespaceGroups(promoted, 'Cloud', PROMOTED_NAMESPACES)
   const hostedGroup = buildHostedGroup(hosted)
   const serverlessGroup = buildServerlessGroup(serverless)
@@ -336,5 +354,13 @@ export async function registerCloudCommands (
     ...promotedGroups,
     hostedGroup,
     serverlessGroup,
+    defineGroup(
+      { name: 'monitoring', description: 'Elastic Cloud Monitoring (AutoOps) for deployments, projects, and connected clusters' },
+      ...buildFlatNamespaceGroups(monitoring, 'Cloud monitoring'),
+    ),
+    defineGroup(
+      { name: 'connected', description: 'Elastic Cloud Connect clusters, organizations, and API keys' },
+      ...buildFlatNamespaceGroups(connected, 'Cloud Connect'),
+    ),
   )
 }

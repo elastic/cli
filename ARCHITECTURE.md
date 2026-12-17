@@ -22,6 +22,8 @@ Loading goes through `requireSchemaModule()` (`src/lib/json-schema-refs.ts`), a 
 
 **Do not**: Eagerly load every namespace file at startup, or bypass `createSidecarResolver`'s per-file memoization when resolving `$ref`s — either regresses the heap/latency numbers this design fixed. There is currently no local regeneration path for these schemas; they come from whatever `@elastic/schemas` version is installed.
 
+**Bun binaries embed schemas via a generated loader map.** `bun build --compile` only embeds modules reached through a string-literal `import()`, so `scripts/generate-schema-loaders.mjs` emits `dist/schema-loaders.generated.js` and `src/bun-entry.ts` installs it with `setSchemaLoaders()`. When you add a new `@elastic/schemas` subpath that is loaded at runtime (a new `requireSchemaModule()` prefix or `createDefinitionResolver()` base, e.g. a new product like `auto-ops`), add both its `tools/apis/*.js` dir and its `json/*.json` manifest to the `groups` list in that script. Otherwise unit tests pass but the CI `Binary smoke` job fails with `Cannot find module '@elastic/schemas/...'`.
+
 ## Schema Composition and `x-` Metadata
 
 As of `@elastic/schemas` 0.5.1, every request document in all four namespaces is a plain `{ type: 'object', properties, required }` object. Composition survives only *inside* properties (`$ref`, `anyOf`, `oneOf`), which `src/lib/json-schema-refs.ts` inlines from the sidecar `_defs.json` / `_types.json` files. `flattenComposition()` in `src/kb/apis.ts` and `resolveRootRef()` in `src/lib/json-schema-refs.ts` handle root-level `allOf` / `oneOf` / `$ref`; no current definition reaches either, and both are kept so an upstream regression degrades into correct behaviour rather than silently-missing CLI flags. `resolveRootRef()` throws instead of returning an empty schema when a root `$ref` does not resolve to an object with properties.
@@ -38,6 +40,17 @@ Properties and roots carry `x-` annotations. Two classes, and the distinction ma
 
 **Do not**: strip `x-` keys by prefix. `stripTransportMeta()` in `src/factory-core.ts` removes the routing class by explicit name so user-facing annotations survive into `--help --json`. Routing metadata leaking into schema output violates the transport-abstraction requirement in AGENTS.md.
 
+## Ownership of Schema Data
+
+| Defect | Owner |
+|---|---|
+| `operationId`s, summaries, parameter names or types in the spec | Kibana / Elasticsearch / Cloud spec source |
+| Name normalization, `x-` annotations, path/body routing, sidecar `_defs.json` / `_types.json` | [`elastic/schemas-js`](https://github.com/elastic/schemas-js) (published as `@elastic/schemas`) |
+| Client generation shared with other SDKs | `elastic/elastic-client-generator-js` |
+| Output format, grouping, aliases, prompts, policy, config | this repo |
+
+**Do not**: work around upstream data in this repo with override tables or special cases. File an issue in the owning repo and link it. Precedent: schemas-js#67 fixed a malformed operation name upstream. See "Fix at the source" in AGENTS.md.
+
 ## `cli-schema.ts` — CLI Structure Emitter
 
 Module that introspects the registered Commander tree and each command's attached JSON Schema `input` to build the `elastic cli-schema` output consumed by agents.
@@ -52,20 +65,25 @@ Module that introspects the registered Commander tree and each command's attache
 
 ## AJV Validation (`src/lib/ajv-validate.ts`)
 
-Input validation runs the command's JSON Schema `input` through `ajv@6` (`getAjv()`, lazily `require()`d on first use), with `allErrors: true` and `useDefaults: true`. `validateSchema: false` is set because `@elastic/schemas` output contains cosmetic meta-schema violations (e.g. nullable enums with a repeated `null`) that ajv would otherwise reject before validating any input.
+Input validation runs the command's JSON Schema `input` through `ajv@8`. The `Ajv` instance is created once per process on first use (`getAjv()`) with `allErrors: true` and `useDefaults: true` (load-bearing: hand-authored helper schemas declare `default` values their handlers rely on). `validateSchema: false` is set because `@elastic/schemas` output contains cosmetic meta-schema violations (e.g. nullable enums with a repeated `null`) that ajv would otherwise reject before validating any input. `strictSchema: false` stops ajv's strict mode from rejecting `x-` annotations (e.g. `x-found-in`) as unknown keywords, and `validateFormats: false` ignores `format` values ajv doesn't recognize.
 
-**Why ajv@6, not a newer draft**: the schemas declare `$schema` (stripped before compiling) but rely on draft-07-era `dataPath`/`unknownFormats` semantics this codebase already accounts for. See the `ponytail:` comment in `ajv-validate.ts` before upgrading — `strict`, `validateSchema`, and `unknownFormats` all mean something different (or don't exist) under ajv@8/draft2020-12.
+**Why a static import**: `ajv` is imported statically rather than via `createRequire`, so `bun build --compile` (release binaries) can see and embed it. Upstream schemas declare `$schema` draft 2020-12; `validateWithJsonSchema` strips it before compiling because the default `Ajv` class is draft-07 and has no 2020-12 meta-schema registered.
+
+## Probes Do Not Throw (`src/status/checks.ts`)
+
+Probes are functions that ask a remote service a question (connectivity, auth, version) on behalf of a caller that can carry on without the answer, such as `elastic status` and version detection. They return a discriminated result (`{ ok: true, ... } | { ok: false, error }`) and never throw: transport, HTTP, and response-shape failures are all classified into the `error` string. Callers decide whether a failure is fatal, a warning, or ignorable, and need no try/catch to fail open. New probes follow this shape. Handlers that must abort on failure should throw instead.
 
 ## Dependencies
 
 | Dependency | Used by | Why it stays |
 |---|---|---|
 | `cli-table3` | `src/output.ts` | Table rendering for human-readable output. `console.table` lacks formatting control. |
-| `csv-parse` | `src/es/helpers/shared.ts` | Full RFC 4180 CSV parsing for bulk ingest. A naive `split()` breaks on quoted fields, escapes, and multi-line values. |
-| `marked` + `marked-terminal` | `src/docs/renderer.ts` (4 consumers) | Terminal markdown rendering for `elastic docs` commands. |
+| `csv-parse` | `src/es/helpers/bulk-ingest.ts` | Full RFC 4180 CSV parsing for bulk ingest. A naive `split()` breaks on quoted fields, escapes, and multi-line values. |
+| `marked` | `src/docs/renderer.ts` (4 consumers) | Markdown parsing for `elastic docs` commands. Terminal styling is a small custom renderer on `node:util` `styleText`. |
 | `@elastic/config-resolver` | Config subsystem | Internal Elastic package. |
 | `@elastic/schemas` | `src/es/apis.ts`, `src/kb/apis.ts`, `src/es/api-manifest.ts`, `src/kb/api-manifest.ts` | Published source of API manifests and per-endpoint JSON Schema definitions. Replaces the removed Zod-based codegen pipeline (see git history). The CLI tracks the latest stable release; the caret range in `package.json` is the source of truth for the supported version. There is no local regeneration path. |
-| `ajv` (^6.14.0) | `src/lib/ajv-validate.ts` | Validates command input against the JSON Schema `@elastic/schemas` provides. Pinned to v6 for draft-07 semantics this codebase's error handling depends on; see the `ponytail:` comment in `ajv-validate.ts` before upgrading. |
+| `ajv` (^8.0.0) | `src/lib/ajv-validate.ts` | Validates command input against the JSON Schema `@elastic/schemas` provides, and against hand-authored schemas for helper commands. |
+| `cross-spawn` | `src/extension/installer.ts` | Spawns `npm` and other extension install commands with an explicit args array. On Windows, npm is a `.cmd` shim that Node's own `spawnSync` cannot invoke without `shell: true`; `cross-spawn` resolves `.cmd`/`.bat` shims and escapes arguments itself instead of relying on unsafe shell string concatenation. |
 
 ## `cli-schema-intent.ts`
 

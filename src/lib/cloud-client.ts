@@ -5,9 +5,10 @@
 
 import type { HttpMethod } from '../cloud/types.ts'
 import { getResolvedConfig } from '../config/store.ts'
-import { isLoopbackUrl } from './is-loopback-host.ts'
 import { clientHeaders } from './meta.ts'
 import { YamlResponse, isYamlContentType } from './yaml-response.ts'
+import { HttpResponseError } from './http-errors.ts'
+import { buildUrl, readText, send, warnIfPlaintext } from './http-core.ts'
 
 /**
  * Parameters for a single Cloud API request.
@@ -16,7 +17,13 @@ export interface CloudRequestParams {
   method: HttpMethod
   path: string
   querystring?: Record<string, string>
+  headers?: Record<string, string>
   body?: unknown
+}
+
+function hasIfMatch (headers: Record<string, string> | undefined): boolean {
+  if (headers == null) return false
+  return Object.keys(headers).some((name) => name.toLowerCase() === 'if-match')
 }
 
 /**
@@ -34,33 +41,34 @@ export class CloudClient {
   constructor(baseUrl: string, apiKey: string) {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
     this.apiKey = apiKey
-    if (this.baseUrl.startsWith('http://') && !isLoopbackUrl(this.baseUrl)) {
-      process.stderr.write('Warning: using plaintext HTTP. Credentials will be sent unencrypted.\n')
-    }
+    warnIfPlaintext(this.baseUrl)
   }
 
   /**
    * Sends an HTTP request to the Cloud API and returns the parsed JSON response.
    *
-   * @throws {Error} on non-2xx responses, including the status code and response body
+   * @throws {HttpResponseError} on non-2xx responses
+   * @throws {ConnectionError} when the request never reached the server
    */
   async request(params: CloudRequestParams): Promise<unknown> {
+    return (await this.requestWithMeta(params)).body
+  }
+
+  /** Same request as {@link request}, plus the response ETag when the server sent one. */
+  async requestWithMeta(params: CloudRequestParams): Promise<{ body: unknown, etag?: string }> {
     const path = process.env['ELASTIC_CLOUD_ADMIN_API'] === 'true'
       ? params.path.replace('/api/v1/serverless/', '/api/v1/admin/serverless/')
       : params.path
-    let url = `${this.baseUrl}${path}`
-
-    if (params.querystring != null && Object.keys(params.querystring).length > 0) {
-      const pieces = Object.entries(params.querystring)
-        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
-        .join('&')
-      url += `?${pieces}`
-    }
+    const url = buildUrl(this.baseUrl, path, params.querystring)
 
     const headers: Record<string, string> = {
       ...clientHeaders(),
       'Authorization': `ApiKey ${this.apiKey}`,
       'Accept': 'application/json',
+    }
+    for (const [name, value] of Object.entries(params.headers ?? {})) {
+      if (name.toLowerCase() === 'authorization' || name.toLowerCase() === 'content-type') continue
+      headers[name] = value
     }
 
     const init: RequestInit = { method: params.method, headers, redirect: 'error' }
@@ -70,20 +78,25 @@ export class CloudClient {
       init.body = JSON.stringify(params.body)
     }
 
-    const response = await this._fetch(url, init)
+    const response = await send(this._fetch, url, init)
 
     if (!response.ok) {
-      const text = await response.text()
-      throw new Error(`Cloud API error ${response.status}: ${text}`)
+      const text = await readText(response)
+      const message = response.status === 412 && hasIfMatch(params.headers)
+        ? 'ETag mismatch, GET again'
+        : `Cloud API error ${response.status}: ${text}`
+      throw new HttpResponseError(response.status, text, message)
     }
 
+    const etag = response.headers.get('etag') ?? undefined
     const contentType = response.headers.get('content-type') ?? ''
-    const text = await response.text()
-    if (text.length === 0) return {}
+    const text = await readText(response)
+    const meta = etag != null && etag !== '' ? { etag } : {}
+    if (text.length === 0) return { body: {}, ...meta }
     // YAML bodies are wrapped so the output layer prints them verbatim by default and parses
     // them to JSON only under `--json`.
-    if (isYamlContentType(contentType)) return new YamlResponse(text)
-    return JSON.parse(text)
+    if (isYamlContentType(contentType)) return { body: new YamlResponse(text), ...meta }
+    return { body: JSON.parse(text), ...meta }
   }
 
   /**
@@ -111,7 +124,7 @@ export function getCloudClient(): CloudClient {
   if (cloud == null) {
     throw new Error(
       'missing_config: No Cloud connection configured in the active context. ' +
-      'Run `elastic config set` to configure a Cloud endpoint.'
+      'Run `elastic config context add` with `--cloud-api-key`.'
     )
   }
 
@@ -122,7 +135,7 @@ export function getCloudClient(): CloudClient {
   if (apiKey == null) {
     throw new Error(
       'missing_config: Cloud auth requires an api_key. ' +
-      'Run `elastic config set` to configure Cloud credentials.'
+      'Run `elastic config context add` with `--cloud-api-key`.'
     )
   }
 
