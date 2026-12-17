@@ -6,7 +6,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SchemaArgDefinition } from '../../src/lib/json-schema-args.ts'
-import { toKebabCase, extractSchemaArgs, buildFlagKeyMap, validateSchemaArgs } from '../../src/lib/json-schema-args.ts'
+import { toKebabCase, extractSchemaArgs, buildFlagKeyMap, validateSchemaArgs, resolveType } from '../../src/lib/json-schema-args.ts'
 import { loadEsApisInFile } from '../../src/es/apis.ts'
 
 // Helper: build a minimal JSON Schema for testing
@@ -349,6 +349,19 @@ describe('resolveType via $defs dereferencing', () => {
     assert.equal(arg?.type, 'object')
     assert.equal(arg?.plainStringOk, true)
     assert.equal(arg?.foundIn, 'body')
+  })
+
+  it('reports numericEnumUnion and enumStrings through resolveType', () => {
+    const defs = { Auto: { enum: ['auto', '5'] } }
+    const union = resolveType({ anyOf: [{ type: 'number' }, { $ref: '#/$defs/Auto' }] }, defs)
+    assert.equal(union.numericEnumUnion, true)
+    assert.deepEqual([...(union.enumStrings ?? [])], ['auto', '5'])
+
+    const multi = resolveType({ anyOf: [{ type: ['number', 'string'] }, { enum: ['auto'] }] })
+    assert.equal(multi.numericEnumUnion, undefined)
+
+    const cyclic = resolveType({ $ref: '#/$defs/Loop' }, { Loop: { anyOf: [{ type: 'number' }, { $ref: '#/$defs/Loop' }] } })
+    assert.equal(cyclic.numericEnumUnion, undefined)
   })
 })
 
