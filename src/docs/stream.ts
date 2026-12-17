@@ -40,16 +40,33 @@ export function startSpinner (err: { write: (s: string) => boolean }, initialPha
   let phase = initialPhase
   let frame = 0
   // \x1b[K clears the line but is an ANSI escape: omit it under NO_COLOR.
-  const clear = process.env.NO_COLOR === undefined ? '\r\x1b[K' : '\r'
+  // Without it, pad over the previous line with spaces so shorter phases and
+  // stop() do not leave stale spinner text behind.
+  const ansiClear = process.env.NO_COLOR === undefined
+  let visible = ''
+  const writeLine = (text: string): void => {
+    if (ansiClear) {
+      err.write(`\r\x1b[K${text}`)
+    } else {
+      const padding = ' '.repeat(Math.max(0, visible.length - text.length))
+      err.write(`\r${text}${padding}`)
+    }
+    visible = text
+  }
   const interval = setInterval(() => {
-    err.write(`${clear}${SPINNER_FRAMES[frame++ % SPINNER_FRAMES.length]} ${phase}`)
+    writeLine(`${SPINNER_FRAMES[frame++ % SPINNER_FRAMES.length]} ${phase}`)
   }, 80)
 
   return {
     setPhase: (p: string) => { phase = p },
     stop: () => {
       clearInterval(interval)
-      err.write(clear)
+      if (ansiClear) {
+        err.write('\r\x1b[K')
+      } else {
+        err.write(`\r${' '.repeat(visible.length)}\r`)
+        visible = ''
+      }
     },
   }
 }
