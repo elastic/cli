@@ -66,6 +66,11 @@ export function routeBody (args: SchemaArgDefinition[], input: Record<string, un
   return pick(args.filter((a) => a.foundIn === 'body' || a.foundIn === undefined), input)
 }
 
+/** Collects header-routed args that have a value, keyed by the header name. */
+export function routeHeaders (args: SchemaArgDefinition[], input: Record<string, unknown>): Record<string, unknown> {
+  return pick(args.filter((a) => a.foundIn === 'header'), input)
+}
+
 function pick (args: SchemaArgDefinition[], input: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const arg of args) {

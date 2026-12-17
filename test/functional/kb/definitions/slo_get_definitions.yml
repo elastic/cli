@@ -1,27 +1,20 @@
 # Copyright Elasticsearch B.V. and contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Kibana SLO API: create an SLO then compute its instance summary in bulk at a point in time.
+# Kibana SLO API: create an SLO then retrieve definitions in the default space.
 ---
 requires:
   serverless: true
   stack: true
   serverless_project: observability
 ---
-teardown:
+setup:
   - do:
-      slo.delete_slo_op:
-        space_id: default
-        slo_id: cli-ft-bulk-snapshot-slo
-        ignore: [404]
----
-"slo bulk-snapshot-op":
-  - do:
-      slo.create_slo_op:
+      slo.create_slo:
         space_id: default
         body:
-          id: cli-ft-bulk-snapshot-slo
-          name: CLI FT Bulk Snapshot SLO
+          id: cli-ft-get-definitions
+          name: CLI FT Get Definitions SLO
           description: Created by functional test
           indicator:
             type: sli.kql.custom
@@ -36,13 +29,16 @@ teardown:
           budgetingMethod: occurrences
           objective:
             target: 0.99
-  - match: {id: cli-ft-bulk-snapshot-slo}
-
+---
+teardown:
   - do:
-      slo.bulk_snapshot_op:
+      slo.delete_slo:
         space_id: default
-        body:
-          at: "2025-01-01T00:00:00.000Z"
-          requests:
-            - id: cli-ft-bulk-snapshot-slo
+        id: cli-ft-get-definitions
+        ignore: [404]
+---
+"slo get-definitions":
+  - do:
+      slo.get_definitions:
+        space_id: default
   - is_true: results

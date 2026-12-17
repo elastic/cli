@@ -17,7 +17,13 @@ export interface CloudRequestParams {
   method: HttpMethod
   path: string
   querystring?: Record<string, string>
+  headers?: Record<string, string>
   body?: unknown
+}
+
+function hasIfMatch (headers: Record<string, string> | undefined): boolean {
+  if (headers == null) return false
+  return Object.keys(headers).some((name) => name.toLowerCase() === 'if-match')
 }
 
 /**
@@ -45,6 +51,11 @@ export class CloudClient {
    * @throws {ConnectionError} when the request never reached the server
    */
   async request(params: CloudRequestParams): Promise<unknown> {
+    return (await this.requestWithMeta(params)).body
+  }
+
+  /** Same request as {@link request}, plus the response ETag when the server sent one. */
+  async requestWithMeta(params: CloudRequestParams): Promise<{ body: unknown, etag?: string }> {
     const path = process.env['ELASTIC_CLOUD_ADMIN_API'] === 'true'
       ? params.path.replace('/api/v1/serverless/', '/api/v1/admin/serverless/')
       : params.path
@@ -54,6 +65,10 @@ export class CloudClient {
       ...clientHeaders(),
       'Authorization': `ApiKey ${this.apiKey}`,
       'Accept': 'application/json',
+    }
+    for (const [name, value] of Object.entries(params.headers ?? {})) {
+      if (name.toLowerCase() === 'authorization' || name.toLowerCase() === 'content-type') continue
+      headers[name] = value
     }
 
     const init: RequestInit = { method: params.method, headers, redirect: 'error' }
@@ -67,16 +82,21 @@ export class CloudClient {
 
     if (!response.ok) {
       const text = await readText(response)
-      throw new HttpResponseError(response.status, text, `Cloud API error ${response.status}: ${text}`)
+      const message = response.status === 412 && hasIfMatch(params.headers)
+        ? 'ETag mismatch, GET again'
+        : `Cloud API error ${response.status}: ${text}`
+      throw new HttpResponseError(response.status, text, message)
     }
 
+    const etag = response.headers.get('etag') ?? undefined
     const contentType = response.headers.get('content-type') ?? ''
     const text = await readText(response)
-    if (text.length === 0) return {}
+    const meta = etag != null && etag !== '' ? { etag } : {}
+    if (text.length === 0) return { body: {}, ...meta }
     // YAML bodies are wrapped so the output layer prints them verbatim by default and parses
     // them to JSON only under `--json`.
-    if (isYamlContentType(contentType)) return new YamlResponse(text)
-    return JSON.parse(text)
+    if (isYamlContentType(contentType)) return { body: new YamlResponse(text), ...meta }
+    return { body: JSON.parse(text), ...meta }
   }
 
   /**

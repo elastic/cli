@@ -1,7 +1,12 @@
 # Copyright Elasticsearch B.V. and contributors
 # SPDX-License-Identifier: Apache-2.0
-# Cloud control plane API: Get stack versions (GET /api/v1/stack/versions)
+# Cloud control plane API: Get stack versions (GET /api/v1/regions/{region}/stack/versions)
+# Region for {region} is derived from deployments.list-deployments.
 ---
 "stack get-version-stacks":
   - do:
-      stack.get-version-stacks: {}
+      deployments.list-deployments: {}
+  - set: {"deployments.0.resources.0.region": region}
+  - do:
+      stack.get-version-stacks:
+        region: $region

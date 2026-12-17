@@ -64,7 +64,8 @@ const BARREL_MODULES = [
   // baseline was measured after the upgrade. This is manifest metadata only --
   // the barrels stay far below a single definition load (~8 MB), so the lazy-barrel
   // invariant still holds.
-  ["dist/es/apis.js",    "Array.isArray(mod.apiManifest) ? mod.apiManifest.length : null", 0.66],
+  // ES baseline re-measured at 0.8 MB on @elastic/schemas 0.12.0 (581 entries).
+  ["dist/es/apis.js",    "Array.isArray(mod.apiManifest) ? mod.apiManifest.length : null", 0.8],
   ["dist/kb/apis.js",    "Array.isArray(mod.kbApiManifest) ? mod.kbApiManifest.length : null", 0.99],
   ["dist/cloud/apis.js", "mod.allCloudApis?.length ?? null",      0.5],
 ]
@@ -102,14 +103,15 @@ const DEFINITION_PROBES = [
     9.5,
   ],
   [
-    // post_alerting_rule_id (create rule) is a single-file KB endpoint with a
+    // alerting.post_alerting_rule_id (create rule) is a single-file KB endpoint with a
     // per-rule-type union body (allOf/oneOf composition flattened by
     // flattenComposition in src/kb/apis.ts) -- the heaviest single KB definition.
     // Unlike ES, every KB namespaceFile holds exactly one definition, so there's
     // no "large namespace" grouping multiple endpoints to pick instead.
     // Baseline re-recorded after @elastic/schemas 0.9.1 widened this rule's union body.
-    "dist/kb/apis.js loadKbApisInFile('post_alerting_rule_id')",
-    "m.loadKbApisInFile('post_alerting_rule_id')",
+    // @elastic/schemas 0.15.0 names the file alerting.post_alerting_rule_id.
+    "dist/kb/apis.js loadKbApisInFile('alerting.post_alerting_rule_id')",
+    "m.loadKbApisInFile('alerting.post_alerting_rule_id')",
     "./dist/kb/apis.js",
     7.7,
   ],

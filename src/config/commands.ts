@@ -22,6 +22,8 @@ import { join } from 'node:path'
 import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
+import { inferCounterpartUrl } from './infer-url.ts'
+import { warnIfPlaintext } from '../lib/http-core.ts'
 import { defineCommand, defineGroup, ttyRequiredError } from '../factory.ts'
 import type { JsonValue, OpaqueCommandHandle } from '../factory.ts'
 import {
@@ -240,6 +242,46 @@ async function handleContextList (options: Record<string, string | number | bool
   }
 }
 
+/**
+ * When exactly one of --es-url / --kb-url is given, adds the guessed counterpart
+ * URL to `updates` and returns a warning naming it, so the guess is never silent.
+ * Falls back to probing the cluster when the Elasticsearch hostname has no `es` label.
+ */
+async function inferCounterpartField (updates: FieldUpdate): Promise<string[]> {
+  const url = (flag: string): string | undefined => updates.plains.find(p => p.field.flag === flag)?.value
+  const esUrl = url('es-url')
+  const kbUrl = url('kb-url')
+  if ((esUrl == null) === (kbUrl == null)) return []
+  const [from, to, value] = esUrl != null
+    ? ['es-url', 'kb-url', inferCounterpartUrl(esUrl, 'kibana')]
+    : ['kb-url', 'es-url', inferCounterpartUrl(kbUrl!, 'elasticsearch')]
+  const field = PLAIN_FIELDS.find(f => f.flag === to)!
+  if (value != null) {
+    updates.plains.push({ field, value })
+    return [`Inferred ${field.path.join('.')}=${value} from --${from}; pass --${to} to override.`]
+  }
+  if (esUrl == null) return []
+  const probed = await probeKibanaUrl(esUrl, updates)
+  if (probed == null) return []
+  updates.plains.push({ field, value: probed })
+  return [`Inferred ${field.path.join('.')}=${probed} from Elasticsearch SAML settings; pass --${to} to override.`]
+}
+
+/** Best-effort: asks the cluster for its Kibana URL using the given ES credentials; undefined on any failure. */
+async function probeKibanaUrl (url: string, updates: FieldUpdate): Promise<string | undefined> {
+  const given = (flag: string): string | undefined =>
+    [...updates.plains, ...updates.secrets].find(u => u.field.flag === flag)?.value
+  const apiKey = given('es-api-key')
+  const username = given('es-username')
+  const password = given('es-password')
+  const auth = apiKey != null ? { api_key: apiKey } : username != null && password != null ? { username, password } : undefined
+  if (auth == null) return undefined
+  warnIfPlaintext(url)
+  const { sniffKibanaUrl } = await import('../status/checks.ts')
+  const result = await sniffKibanaUrl({ url, auth })
+  return result.ok ? result.value : undefined
+}
+
 async function handleContextAdd (parsed: {
   options: Record<string, string | number | boolean>
   arg?: string
@@ -263,6 +305,21 @@ async function handleContextAdd (parsed: {
     )
   }
 
+  // Validate before inference, whose Kibana lookup sends credentials. Only the counterpart URL
+  // that inference may still supply is allowed to be missing, so a stand-in fills it here.
+  const given = (await applyFieldUpdates({}, updates, name, null, true)).context as Record<string, { url?: string } | undefined>
+  const { elasticsearch: es, kibana: kb } = given
+  if (es != null && kb != null && (es.url == null) !== (kb.url == null)) {
+    const pending = es.url == null ? 'elasticsearch' : 'kibana'
+    given[pending] = { ...given[pending], url: 'https://inferred.invalid' }
+  }
+  const givenValidation = ContextSchema.safeParse(resolveForValidation(given))
+  if (!givenValidation.success) {
+    return errorResult('invalid_context', `context validation failed: ${givenValidation.errors.map(e => e.message).join('; ')}`)
+  }
+
+  const inferredWarnings = await inferCounterpartField(updates)
+
   const store = inlineSecrets ? null : await getSecretStore()
   const { context: ctx, secretsLog, warnings } = await applyFieldUpdates({}, updates, name, store, inlineSecrets)
 
@@ -281,7 +338,7 @@ async function handleContextAdd (parsed: {
     action: (name in config.contexts) ? 'updated' : 'added',
     current: next.current_context,
     secrets: secretsLog,
-    warnings: [...warnings, ...result.warnings],
+    warnings: [...inferredWarnings, ...warnings, ...result.warnings],
   }
   return summary as unknown as JsonValue
 }
