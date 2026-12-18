@@ -36,7 +36,7 @@ import { tmpdir } from "node:os"
 import { join, dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { isNoisy, isRegression, relNoise } from "./perf-check-lib.mjs"
+import { isNoisy, isRegression, parseHyperfineResults, relNoise } from "./perf-check-lib.mjs"
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -69,6 +69,9 @@ const NOISE_RETRY_REL_STDDEV = 0.10 // re-run a command once if relative stddev 
 
 // Pin to a single core when taskset is available (Linux CI). Prevents the
 // scheduler migrating the process mid-run, a common source of jitter.
+// hyperfine 2.x changed the --export-json shape; read it per the installed version.
+const HYPERFINE_VERSION = execFileSync("hyperfine", ["--version"], { encoding: "utf8" })
+
 let cpuPin = []
 try {
   execFileSync("taskset", ["--version"], { stdio: "ignore" })
@@ -105,16 +108,21 @@ try {
     '',
   ].join('\n'))
   const env = { ...process.env, ELASTIC_CLI_CONFIG_FILE: staticConfig }
+  // The early config load only runs when a config file is found, so --compare
+  // also measures startup with none: an empty home dir and no env override.
+  const emptyHome = mkdtempSync(join(tmpDir, "home-"))
+  const noConfigEnv = { ...process.env, HOME: emptyHome, USERPROFILE: emptyHome }
+  delete noConfigEnv.ELASTIC_CLI_CONFIG_FILE
 
   // Run a hyperfine benchmark and return parsed results (array of {command, mean, stddev}).
   // `named` maps hyperfine -n labels in order to the command token arrays.
-  function hyperfine (named) {
+  function hyperfine (named, runEnv = env) {
     const jsonOut = join(tmpDir, `result-${Math.random().toString(36).slice(2)}.json`)
     // --shell=none (not the -N alias, which needs hyperfine >=1.19; apt on ubuntu-24.04 ships 1.18).
     const args = ["--shell=none", "--warmup", String(WARMUP), "--min-runs", String(MIN_RUNS), "--export-json", jsonOut]
     for (const [name, tokens] of named) args.push("-n", name, tokens.join(" "))
-    execFileSync("hyperfine", args, { stdio: "inherit", env })
-    return JSON.parse(readFileSync(jsonOut, "utf8")).results
+    execFileSync("hyperfine", args, { stdio: "inherit", env: runEnv })
+    return parseHyperfineResults(HYPERFINE_VERSION, JSON.parse(readFileSync(jsonOut, "utf8")))
   }
 
   if (compare != null) {
@@ -122,11 +130,15 @@ try {
     let failed = false
     const rows = []
     console.log(`A/B vs base build at ${baseRoot}\n`)
-    for (const label of COMMANDS) {
+    const cases = [
+      ...COMMANDS.map((command) => ({ command, label: command, runEnv: env })),
+      ...COMMANDS.map((command) => ({ command, label: `${command} (no config)`, runEnv: noConfigEnv })),
+    ]
+    for (const { command, label, runEnv } of cases) {
       const run = () => hyperfine([
-        ["pr", commandTokens(REPO_ROOT, label)],
-        ["base", commandTokens(baseRoot, label)],
-      ])
+        ["pr", commandTokens(REPO_ROOT, command)],
+        ["base", commandTokens(baseRoot, command)],
+      ], runEnv)
       let results = run()
       // One retry if either side is too noisy to trust this sample.
       if (isNoisy(results, NOISE_RETRY_REL_STDDEV)) results = run()

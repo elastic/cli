@@ -272,6 +272,8 @@ All commit messages and PR titles MUST follow [Conventional Commits v1.0.0](http
 | `refactor` | Code restructuring, no behavior change | No |
 | `revert` | Reverts a previous commit | Depends |
 
+Pick the type by what changed, not by whether it fixes something. `feat` and `fix` are for changes users of the published CLI see, because they trigger a release. A bug fix in CI, scripts, or tests uses `ci`, `chore`, or `test` (e.g. `ci: read hyperfine 2.x JSON in perf-check`, not `fix(ci): ...`).
+
 ### Scope
 
 Use a scope when the change is confined to one area. Omit for cross-cutting changes.
