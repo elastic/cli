@@ -650,23 +650,15 @@ describe('registerEsCommandsLazy — availability filtering', () => {
 // Milestone 4: registerEsCommandsLazy — reads target from resolved config
 // ---------------------------------------------------------------------------
 
-import { setResolvedConfig, _testResetConfig } from '../../src/config/store.ts'
-import type { ResolvedConfig } from '../../src/config/types.ts'
+import { setVersionHints, _testResetConfig } from '../../src/config/store.ts'
+import type { VersionHints } from '../../src/config/store.ts'
 
 describe('registerEsCommandsLazy — target from resolved config', () => {
   beforeEach(() => _testResetConfig())
   afterEach(() => _testResetConfig())
 
-  function fakeConfigWithVersion (version: string | undefined): ResolvedConfig {
-    return {
-      context: {
-        elasticsearch: {
-          url: 'http://localhost:9200',
-          auth: { api_key: 'test-key' },
-          ...(version !== undefined ? { version } : {}),
-        },
-      },
-    }
+  function fakeConfigWithVersion (version: string | undefined): VersionHints {
+    return version !== undefined ? { elasticsearch: version } : {}
   }
 
   function fakeMeta4 (name: string, xAvailability?: unknown): EsApiMeta {
@@ -677,7 +669,7 @@ describe('registerEsCommandsLazy — target from resolved config', () => {
   }
 
   it('uses elasticsearch.version from config as target when opts.target is absent', async () => {
-    setResolvedConfig(fakeConfigWithVersion('9.2'))
+    setVersionHints(fakeConfigWithVersion('9.2'))
     const manifest = [
       fakeMeta4('cmd-stack', { stack: {} }),
       fakeMeta4('cmd-svl', { serverless: {} }),
@@ -689,7 +681,7 @@ describe('registerEsCommandsLazy — target from resolved config', () => {
   })
 
   it('explicit opts.target takes precedence over config version', async () => {
-    setResolvedConfig(fakeConfigWithVersion('9.2'))
+    setVersionHints(fakeConfigWithVersion('9.2'))
     const manifest = [
       fakeMeta4('cmd-stack', { stack: {} }),
       fakeMeta4('cmd-svl', { serverless: {} }),
@@ -705,7 +697,7 @@ describe('registerEsCommandsLazy — target from resolved config', () => {
   })
 
   it('no version in config → no target → full manifest shown', async () => {
-    setResolvedConfig(fakeConfigWithVersion(undefined))
+    setVersionHints(fakeConfigWithVersion(undefined))
     const manifest = [
       fakeMeta4('cmd-stack', { stack: {} }),
       fakeMeta4('cmd-svl', { serverless: {} }),
@@ -717,7 +709,7 @@ describe('registerEsCommandsLazy — target from resolved config', () => {
   })
 
   it('flag with stack.since 9.4.0 is hidden when config version is 9.2', async () => {
-    setResolvedConfig(fakeConfigWithVersion('9.2'))
+    setVersionHints(fakeConfigWithVersion('9.2'))
     const handle = await registerEsCommandsLazy({
       argv: ['node', 'elastic', 'es', 'esql', 'query'],
     })
@@ -730,7 +722,7 @@ describe('registerEsCommandsLazy — target from resolved config', () => {
   })
 
   it('flag with stack.since 9.4.0 is shown when config version is 9.4', async () => {
-    setResolvedConfig(fakeConfigWithVersion('9.4'))
+    setVersionHints(fakeConfigWithVersion('9.4'))
     const handle = await registerEsCommandsLazy({
       argv: ['node', 'elastic', 'es', 'esql', 'query'],
     })
@@ -742,7 +734,7 @@ describe('registerEsCommandsLazy — target from resolved config', () => {
   })
 
   it('stack-only flag hidden for serverless config (search.rank has no serverless key)', async () => {
-    setResolvedConfig(fakeConfigWithVersion('serverless'))
+    setVersionHints(fakeConfigWithVersion('serverless'))
     const handle = await registerEsCommandsLazy({
       argv: ['node', 'elastic', 'es', 'search'],
     })

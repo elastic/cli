@@ -374,6 +374,27 @@ describe('elastic CLI -- availability filtering honors --use-context', () => {
   })
 })
 
+describe('elastic CLI -- version hints across YAML styles', () => {
+  const styles: Record<string, string[]> = {
+    'block quoted': ['    elasticsearch:', '      url: http://localhost:9200', '      version: "9.1"'],
+    'block plain': ['    elasticsearch:', '      url: http://localhost:9200', '      version: 9.1.0'],
+    'flow': ['    elasticsearch: {url: "http://localhost:9200", version: "9.1"}'],
+  }
+  for (const [style, lines] of Object.entries(styles)) {
+    it(`hides the stack-9.2 flag for a 9.1 context written in ${style} style`, async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'elastic-cli-style-'))
+      const { writeFile } = await import('node:fs/promises')
+      await writeFile(join(dir, '.elasticrc.yml'), ['current_context: c', 'contexts:', '  c:', ...lines].join('\n'))
+      try {
+        const { stdout } = await runCli(['es', 'get', '--help'], { cwd: dir, env: { HOME: dir, USERPROFILE: dir, XDG_CONFIG_HOME: dir } })
+        assert.ok(!stdout.includes('--source-exclude-vectors'), 'expected flag filtered for 9.1 context target')
+      } finally {
+        await rm(dir, { recursive: true })
+      }
+    })
+  }
+})
+
 describe('elastic CLI -- config-free commands', () => {
   it('`elastic --version` succeeds without a config file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'elastic-cli-noconfig-'))
