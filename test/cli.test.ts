@@ -386,7 +386,9 @@ describe('elastic CLI -- version hints across YAML styles', () => {
       const { writeFile } = await import('node:fs/promises')
       await writeFile(join(dir, '.elasticrc.yml'), ['current_context: c', 'contexts:', '  c:', ...lines].join('\n'))
       try {
-        const { stdout } = await runCli(['es', 'get', '--help'], { cwd: dir, env: { HOME: dir, USERPROFILE: dir, XDG_CONFIG_HOME: dir } })
+        const { code, stdout } = await runCli(['es', 'get', '--help'], { cwd: dir, env: { HOME: dir, USERPROFILE: dir, XDG_CONFIG_HOME: dir } })
+        assert.equal(code, 0)
+        assert.ok(stdout.includes('--index'), 'expected es get help to render')
         assert.ok(!stdout.includes('--source-exclude-vectors'), 'expected flag filtered for 9.1 context target')
       } finally {
         await rm(dir, { recursive: true })
