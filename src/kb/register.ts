@@ -45,6 +45,8 @@ function buildLeafHandle (
     ...(intent != null ? { intent } : {}),
     ...(def.responseType === 'text' ? { formatOutput: formatTextResponse } : {}),
     ...(target !== undefined ? { target } : {}),
+    // The request builder sends only schema-declared keys; reject the rest (e.g. a removed `space_id`).
+    rejectUnknownKeys: true,
     repeatableQueryLists: true,
   })
 }

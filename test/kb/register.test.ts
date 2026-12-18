@@ -200,4 +200,28 @@ describe('registerKbCommandsLazy', () => {
 
     assert.deepEqual(urls, ['http://localhost:5601/api/spaces/space?purpose=any'])
   })
+
+  it('rejects a removed space_id key in JSON input instead of sending it', async (t) => {
+    const argv = ['node', 'elastic', 'kb', 'spaces', 'get-spaces-space']
+    const kb = await registerKbCommandsLazy({ argv })
+    setResolvedConfig({ context: { kibana: { url: 'http://localhost:5601', auth: { api_key: 'k' } } } })
+    t.after(() => {
+      _testResetKibanaClient()
+      setResolvedConfig({ context: {} } as ResolvedConfig)
+    })
+    let called = false
+    getKibanaClient()._testSetFetch(async () => {
+      called = true
+      return new Response('[]', { status: 200 })
+    })
+    t.mock.method(process, 'exit', (code?: number) => { throw new Error(`process.exit(${code})`) })
+    t.after(_testSetStdinReader(() => '{"space_id":"marketing"}'))
+    const out = capture(t)
+
+    const root = new Command('elastic').addCommand(kb)
+    await assert.rejects(root.parseAsync(argv), /process\.exit\(1\)/)
+
+    assert.equal(called, false)
+    assert.match(JSON.stringify(out), /space_id/)
+  })
 })
