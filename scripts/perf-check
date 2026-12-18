@@ -52,6 +52,8 @@ const { binary, compare, "update-baseline": updateBaseline, json } = parseArgs({
 const BASELINE_FILE = join(REPO_ROOT, "scripts", "perf-baselines.json")
 const baselineDoc = JSON.parse(readFileSync(BASELINE_FILE, "utf8"))
 const COMMANDS = baselineDoc.commands
+// Only the commands whose registration reads config; the rest never reach the loader.
+const POLICY_COMMANDS = ["elastic es --help", "elastic kb --help"]
 const BASELINES_MS = baselineDoc.baselines_ms
 
 // Warmups and runs. A high warmup drains disk/JIT caches; many runs tighten the
@@ -96,18 +98,30 @@ const tmpDir = mkdtempSync(join(tmpdir(), "elastic-cli-bench-"))
 try {
   // Use a minimal static config so benchmarks measure CLI startup, not secret-store latency.
   const staticConfig = join(tmpDir, ".elasticrc.yml")
-  writeFileSync(staticConfig, [
-    'current_context: bench',
-    'detect_version: false',
+  // Every service is configured so --dry-run commands pass config validation.
+  const contexts = [
     'contexts:',
     '  bench:',
     '    elasticsearch:',
     '      url: http://localhost:9200',
     '      auth:',
     '        api_key: static-key',
+    '    kibana:',
+    '      url: http://localhost:5601',
+    '      auth:',
+    '        api_key: static-key',
+    '    cloud:',
+    '      url: https://api.elastic-cloud.com',
+    '      api_key: static-key',
     '',
-  ].join('\n'))
+  ]
+  // 0600, or the CLI warns on stderr about inline secrets on every run.
+  writeFileSync(staticConfig, ['current_context: bench', 'detect_version: false', ...contexts].join('\n'), { mode: 0o600 })
   const env = { ...process.env, ELASTIC_CLI_CONFIG_FILE: staticConfig }
+  // A command policy makes the early config load skip its fast scan and run the full loader.
+  const policyConfig = join(tmpDir, "policy.yml")
+  writeFileSync(policyConfig, ['current_context: bench', 'detect_version: false', 'commands:', '  blocked: [search]', ...contexts].join('\n'), { mode: 0o600 })
+  const policyEnv = { ...process.env, ELASTIC_CLI_CONFIG_FILE: policyConfig }
   // The early config load only runs when a config file is found, so --compare
   // also measures startup with none: an empty home dir and no env override.
   const emptyHome = mkdtempSync(join(tmpDir, "home-"))
@@ -132,7 +146,10 @@ try {
     console.log(`A/B vs base build at ${baseRoot}\n`)
     const cases = [
       ...COMMANDS.map((command) => ({ command, label: command, runEnv: env })),
-      ...COMMANDS.map((command) => ({ command, label: `${command} (no config)`, runEnv: noConfigEnv })),
+      // --dry-run still validates config, so it exits 1 without a config file.
+      ...COMMANDS.filter((command) => !command.includes("--dry-run"))
+        .map((command) => ({ command, label: `${command} (no config)`, runEnv: noConfigEnv })),
+      ...POLICY_COMMANDS.map((command) => ({ command, label: `${command} (policy config)`, runEnv: policyEnv })),
     ]
     for (const { command, label, runEnv } of cases) {
       const run = () => hyperfine([
@@ -187,6 +204,10 @@ try {
         continue
       }
       const baseline = BASELINES_MS[label]
+      if (baseline == null) {
+        console.log(`   ${label.padEnd(24)}  mean ${meanMs.toFixed(1)} ms  (no baseline yet; run --update-baseline)`)
+        continue
+      }
       const limit = baseline * ABS_THRESHOLD
       const pct = ((meanMs / baseline - 1) * 100).toFixed(1)
       const sign = meanMs > baseline ? "+" : ""
