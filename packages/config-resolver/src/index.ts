@@ -123,11 +123,13 @@ function execOpts (timeoutMs: number): ExecSyncOptionsWithStringEncoding {
   return { encoding: 'utf-8', timeout: timeoutMs, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
 }
 
-function shellEscape (value: string): string {
+/** Single-quotes `value` for a POSIX shell command line. */
+export function shellEscape (value: string): string {
   return "'" + value.replace(/'/g, "'\\''") + "'"
 }
 
-function psEncodedCommand (expression: string): string {
+/** Builds a `powershell -EncodedCommand` line so `expression` needs no shell quoting. */
+export function psEncodedCommand (expression: string): string {
   const utf16le = Buffer.from(expression, 'utf16le')
   return `powershell -NoProfile -NonInteractive -EncodedCommand ${utf16le.toString('base64')}`
 }
@@ -181,7 +183,8 @@ function cmdResolver (params: string, { execSync }: Env): string {
   }
 }
 
-const PRINTABLE_ASCII_RE = /^[\x20-\x7e]+$/
+/** Matches strings made only of printable ASCII (space through `~`). */
+export const PRINTABLE_ASCII_RE = /^[\x20-\x7e]+$/
 
 function parseServiceAccount (params: string, resolverName: string): { service: string; account: string } {
   if (!PRINTABLE_ASCII_RE.test(params)) {

@@ -24,6 +24,7 @@ import {
   type ExecSyncOptionsWithStringEncoding,
   type SpawnSyncOptionsWithStringEncoding,
 } from 'node:child_process'
+import { PRINTABLE_ASCII_RE, psEncodedCommand, shellEscape } from '@elastic/config-resolver'
 
 /** Distinguishes between the supported secret-store implementations. */
 export type SecretStoreKind =
@@ -54,8 +55,6 @@ export interface SecretStore {
   resolverExpr(service: string, account: string): string
 }
 
-const PRINTABLE_ASCII_RE = /^[\x20-\x7e]+$/
-
 function validateServiceAccount (service: string, account: string, kind: SecretStoreKind): void {
   for (const [field, value] of [['service', service], ['account', account]] as const) {
     if (value.length === 0) {
@@ -74,8 +73,8 @@ function validateServiceAccount (service: string, account: string, kind: SecretS
   }
 }
 
-function execOpts (timeoutMs: number, input?: string): ExecSyncOptionsWithStringEncoding & { input?: string } {
-  const opts: ExecSyncOptionsWithStringEncoding & { input?: string } = {
+function execOpts (timeoutMs: number, input?: string): ExecSyncOptionsWithStringEncoding & SpawnSyncOptionsWithStringEncoding {
+  const opts: ExecSyncOptionsWithStringEncoding & SpawnSyncOptionsWithStringEncoding = {
     encoding: 'utf-8',
     timeout: timeoutMs,
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -83,40 +82,14 @@ function execOpts (timeoutMs: number, input?: string): ExecSyncOptionsWithString
   }
   if (input !== undefined) opts.input = input
   return opts
-}
-
-function shellEscape (value: string): string {
-  return "'" + value.replace(/'/g, "'\\''") + "'"
-}
-
-function psEncodedCommand (expression: string): string {
-  const utf16le = Buffer.from(expression, 'utf16le')
-  return `powershell -NoProfile -NonInteractive -EncodedCommand ${utf16le.toString('base64')}`
 }
 
 function redactSecret (message: string, secret: string): string {
   return secret.length === 0 ? message : message.split(secret).join('[redacted]')
 }
 
-/**
- * `security -w` with no password prompts (enter + retype). If the process has
- * a controlling TTY it reads `/dev/tty` and ignores stdin. Drop the session
- * with `setsid` so `/dev/tty` fails, then feed both prompt lines on stdin.
- * The secret stays off argv (`ps` / `execSync` error text).
- */
 const SETSID_PERL = '/usr/bin/perl'
 const SETSID_SCRIPT = 'use POSIX; POSIX::setsid(); exec { $ARGV[0] } @ARGV;'
-
-function spawnOpts (timeoutMs: number, input?: string): SpawnSyncOptionsWithStringEncoding & { input?: string } {
-  const opts: SpawnSyncOptionsWithStringEncoding & { input?: string } = {
-    encoding: 'utf-8',
-    timeout: timeoutMs,
-    stdio: ['pipe', 'pipe', 'pipe'],
-    windowsHide: true,
-  }
-  if (input !== undefined) opts.input = input
-  return opts
-}
 
 /**
  * Injectable process hooks for {@link getSecretStore} and the store classes.
@@ -171,6 +144,10 @@ class MacOSKeychainStore extends ShellSecretStore {
   async put (service: string, account: string, secret: string): Promise<void> {
     validateServiceAccount(service, account, this.kind)
     try {
+      // `security -w` with no password prompts (enter + retype). If the process has
+      // a controlling TTY it reads `/dev/tty` and ignores stdin. Drop the session
+      // with `setsid` so `/dev/tty` fails, then feed both prompt lines on stdin.
+      // The secret stays off argv (`ps` / `execSync` error text).
       const result = this.spawnSync(
         SETSID_PERL,
         [
@@ -180,7 +157,7 @@ class MacOSKeychainStore extends ShellSecretStore {
           '-a', account,
           '-w',
         ],
-        spawnOpts(5_000, `${secret}\n${secret}\n`)
+        execOpts(5_000, `${secret}\n${secret}\n`)
       )
       if (result.error != null) throw result.error
       if (result.status !== 0) {
