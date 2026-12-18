@@ -4,6 +4,18 @@
 
 Process exit stays 1. Codes 2-5 are reserved and not emitted. `--json` config-load failures use `missing_config` or `config_invalid`. HTTP 401 is `auth_required`, 404 is `not_found`. See `elastic help exit-codes`. Relates to #634.
 
+## [0.10.0](https://github.com/elastic/cli/compare/v0.9.0...v0.10.0) (2026-12-17)
+
+
+### Features
+
+* **kb:** Support for injecting space IDs in a /s/&lt;space&gt; path prefix ([#864](https://github.com/elastic/cli/issues/864)) ([ebb68b3](https://github.com/elastic/cli/commit/ebb68b3fc5635999fcde8baf0dd76e05a2e46cfa))
+
+
+### Bug Fixes
+
+* Use spec text for disconnect warning ([#867](https://github.com/elastic/cli/issues/867)) ([19d6b18](https://github.com/elastic/cli/commit/19d6b18919a16f0011312fd22499ac1b8262f67c))
+
 ## [0.9.0](https://github.com/elastic/cli/compare/v0.8.0...v0.9.0) (2026-12-15)
 
 
