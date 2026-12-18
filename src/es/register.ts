@@ -15,7 +15,7 @@ import { apiManifest } from './apis.ts'
 import type { EsApiMeta } from './apis.ts'
 import type { AvailabilityTarget } from '../lib/availability.ts'
 import { isAvailable, parseVersionHint } from '../lib/availability.ts'
-import { getResolvedConfig } from '../config/store.ts'
+import { getVersionHints } from '../config/store.ts'
 import { buildStubLeaf } from '../lib/lazy-leaf.ts'
 
 let _dc: typeof _DefCmd | null = null
@@ -186,7 +186,7 @@ export async function registerEsCommands (
  * Keeps startup heap bounded - see #171.
  *
  * When `opts.target` is absent, the target is resolved from the active context's
- * `elasticsearch.version` in the resolved config store (populated by the early
+ * `elasticsearch.version` in the version hints store (populated by the early
  * config load in `cli.ts` before command registration).
  */
 export async function registerEsCommandsLazy (
@@ -194,7 +194,7 @@ export async function registerEsCommandsLazy (
 ): Promise<OpaqueCommandHandle> {
   let target = opts.target
   if (target === undefined) {
-    const version = getResolvedConfig()?.context.elasticsearch?.version
+    const version = getVersionHints()?.elasticsearch
     if (version != null) target = parseVersionHint(version) ?? undefined
   }
   return buildLazyTree(opts.manifest ?? apiManifest, opts.argv ?? process.argv, target)
