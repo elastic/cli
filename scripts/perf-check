@@ -36,7 +36,7 @@ import { tmpdir } from "node:os"
 import { join, dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { isNoisy, isRegression, relNoise } from "./perf-check-lib.mjs"
+import { isNoisy, isRegression, parseHyperfineResults, relNoise } from "./perf-check-lib.mjs"
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -69,6 +69,9 @@ const NOISE_RETRY_REL_STDDEV = 0.10 // re-run a command once if relative stddev 
 
 // Pin to a single core when taskset is available (Linux CI). Prevents the
 // scheduler migrating the process mid-run, a common source of jitter.
+// hyperfine 2.x changed the --export-json shape; read it per the installed version.
+const HYPERFINE_VERSION = execFileSync("hyperfine", ["--version"], { encoding: "utf8" })
+
 let cpuPin = []
 try {
   execFileSync("taskset", ["--version"], { stdio: "ignore" })
@@ -114,7 +117,7 @@ try {
     const args = ["--shell=none", "--warmup", String(WARMUP), "--min-runs", String(MIN_RUNS), "--export-json", jsonOut]
     for (const [name, tokens] of named) args.push("-n", name, tokens.join(" "))
     execFileSync("hyperfine", args, { stdio: "inherit", env })
-    return JSON.parse(readFileSync(jsonOut, "utf8")).results
+    return parseHyperfineResults(HYPERFINE_VERSION, JSON.parse(readFileSync(jsonOut, "utf8")))
   }
 
   if (compare != null) {
