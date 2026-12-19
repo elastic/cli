@@ -18,7 +18,11 @@ import { colorsEnabled } from '../lib/colors.ts'
  */
 function stdoutHasColors (): boolean {
   if (!colorsEnabled(process.stdout.isTTY === true)) return false
-  return typeof util.styleText === 'function' && process.stdout.hasColors()
+  // FORCE_COLOR can make colorsEnabled true while stdout is piped, where
+  // process.stdout is not a TTY stream and has no hasColors() method.
+  return typeof util.styleText === 'function' &&
+    typeof process.stdout.hasColors === 'function' &&
+    process.stdout.hasColors()
 }
 
 const indent = (text: string, pad: string): string => text.replace(/^(?=.)/gm, pad)

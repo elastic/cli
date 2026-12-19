@@ -145,6 +145,12 @@ describe('renderMarkdown', () => {
         assert.equal(renderMarkdown('**b**'), 'b')
       })
 
+      it('does not throw when FORCE_COLOR is set and piped stdout has no hasColors()', () => {
+        Object.assign(process.stdout, { isTTY: false, hasColors: undefined })
+        process.env.FORCE_COLOR = '1'
+        assert.equal(renderMarkdown('**b**'), 'b')
+      })
+
       it('lets NO_COLOR win over FORCE_COLOR', () => {
         // hasColors() is what Node would return with FORCE_COLOR set; NO_COLOR must still win.
         Object.assign(process.stdout, { isTTY: true, hasColors: () => true })
