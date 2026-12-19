@@ -72493,13 +72493,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "service",
                       "type": "string",
                       "required": true
@@ -72548,36 +72541,7 @@
                     "apm-agent-configuration"
                   ],
                   "name": "get-agent-configurations",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get a list of agent configurations",
                   "intent": {
                     "destructive": false,
@@ -72600,13 +72564,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "If the config exists ?overwrite=true is required"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -72771,13 +72728,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "error",
                       "type": "string",
                       "required": false,
@@ -72854,13 +72804,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -72904,13 +72847,6 @@
                   ],
                   "name": "create-agent-key",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "name",
@@ -72974,13 +72910,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The name of the service"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -73129,13 +73058,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "schema",
                       "type": "string",
                       "required": false,
@@ -73196,13 +73118,6 @@
                       "type": "number",
                       "required": false,
                       "summary": "Number of records per page"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -73272,13 +73187,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -73318,13 +73226,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "Source map identifier"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -76353,13 +76254,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -76433,13 +76327,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -76475,36 +76362,7 @@
                     "connectors"
                   ],
                   "name": "get-actions-connector-oauth-callback-script",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get OAuth callback script",
                   "intent": {
                     "destructive": false,
@@ -78465,13 +78323,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -78546,13 +78397,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "When true, only return data streams that are not associated with a package"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -80288,13 +80132,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "action",
                       "type": "string",
                       "required": true
@@ -80340,13 +80177,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The agent ID"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -80398,13 +80228,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -80444,13 +80267,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The agent ID"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -80502,13 +80318,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "body",
                       "type": "string",
                       "required": false
@@ -80557,13 +80366,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -80603,13 +80405,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The agent ID"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -80658,13 +80453,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The agent ID"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -80769,13 +80557,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -80821,13 +80602,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "body",
                       "type": "string",
                       "required": false
@@ -80867,13 +80641,6 @@
                   ],
                   "name": "post-fleet-agents-bulk-reassign",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "agents",
@@ -80936,13 +80703,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "agents",
                       "type": "string",
                       "required": true,
@@ -80990,13 +80750,6 @@
                   ],
                   "name": "post-fleet-agents-bulk-request-diagnostics",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "additional-metrics",
@@ -81052,13 +80805,6 @@
                   ],
                   "name": "post-fleet-agents-bulk-restart",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "agents",
@@ -81123,13 +80869,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "agents",
                       "type": "string",
                       "required": true,
@@ -81182,13 +80921,6 @@
                   ],
                   "name": "post-fleet-agents-bulk-unenroll",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "agents",
@@ -81260,13 +80992,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "agents",
                       "type": "string",
                       "required": true,
@@ -81335,13 +81060,6 @@
                   ],
                   "name": "post-fleet-agents-bulk-upgrade",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "agents",
@@ -81438,36 +81156,7 @@
                     "elastic-agent-binary-download-sources"
                   ],
                   "name": "get-fleet-agent-download-sources",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get agent binary download sources",
                   "intent": {
                     "destructive": false,
@@ -81484,13 +81173,6 @@
                   ],
                   "name": "post-fleet-agent-download-sources",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "auth",
@@ -81591,13 +81273,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -81650,13 +81325,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -81699,13 +81367,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The ID of the download source"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -81895,13 +81556,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -81944,13 +81598,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "Whether to add the system integration to the new agent policy"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -82219,13 +81866,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "full",
                       "type": "boolean",
                       "required": false,
@@ -82301,13 +81941,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -82361,13 +81994,6 @@
                         "simplified",
                         "legacy"
                       ]
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -82641,13 +82267,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -82701,13 +82320,6 @@
                         "simplified",
                         "legacy"
                       ]
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -82793,13 +82405,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -82873,13 +82478,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -82925,13 +82523,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -82968,13 +82559,6 @@
                   ],
                   "name": "post-fleet-agent-policies-delete",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "agent-policy-id",
@@ -83024,13 +82608,6 @@
                   ],
                   "name": "post-fleet-agent-policies-outputs",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "ids",
@@ -83098,13 +82675,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -83161,13 +82731,6 @@
                       "type": "string",
                       "required": false,
                       "summary": "Enrollment token to include in the manifest"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -83236,13 +82799,6 @@
                       "type": "string",
                       "required": false,
                       "summary": "A KQL query string to filter results"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -83318,13 +82874,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "When true, return a preview of the ingested data"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -83475,13 +83024,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -83518,13 +83060,6 @@
                   ],
                   "name": "post-fleet-agents",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "action-ids",
@@ -83574,13 +83109,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The agent ID"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -83650,13 +83178,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -83699,13 +83220,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The agent ID"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -83768,13 +83282,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -83817,13 +83324,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The agent ID"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -83887,13 +83387,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "body",
                       "type": "string",
                       "required": false
@@ -83942,13 +83435,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -83984,36 +83470,7 @@
                     "elastic-agents"
                   ],
                   "name": "get-fleet-agents-available-versions",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get available agent versions",
                   "intent": {
                     "destructive": false,
@@ -84030,13 +83487,6 @@
                   ],
                   "name": "post-fleet-agents-bulk-migrate",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "agents",
@@ -84105,13 +83555,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "agents",
                       "type": "string",
                       "required": true,
@@ -84170,13 +83613,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The ID of the uploaded file"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -84239,13 +83675,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -84281,36 +83710,7 @@
                     "elastic-agents"
                   ],
                   "name": "get-fleet-agents-setup",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get agent setup info",
                   "intent": {
                     "destructive": false,
@@ -84327,13 +83727,6 @@
                   ],
                   "name": "post-fleet-agents-setup",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "input-file",
@@ -84382,13 +83775,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "When true, include tags from inactive agents"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -84497,13 +83883,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "When true, include categories that only contain policy templates"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -84697,13 +84076,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "When true, include the number of package policies per package"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -85017,13 +84389,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -85060,13 +84425,6 @@
                   ],
                   "name": "post-fleet-epm-packages-bulk-uninstall",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "force",
@@ -85121,13 +84479,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "Task ID of the bulk operation"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -85247,13 +84598,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "Task ID of the bulk operation"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -85393,13 +84737,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "When true, include package metadata such as whether it has package policies"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -85713,13 +85050,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -85950,13 +85280,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -86016,13 +85339,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -86079,13 +85395,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "Package version"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -86338,13 +85647,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "transforms",
                       "type": "array",
                       "required": true,
@@ -86391,13 +85693,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "Package name to review upgrade for"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -86509,13 +85804,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -86609,13 +85897,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -86651,36 +85932,7 @@
                     "elastic-package-manager-epm"
                   ],
                   "name": "get-fleet-epm-packages-limited",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get a limited package list",
                   "intent": {
                     "destructive": false,
@@ -86739,13 +85991,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -86781,36 +86026,7 @@
                     "elastic-package-manager-epm"
                   ],
                   "name": "get-fleet-epm-verification-key-id",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get a package signature verification key ID",
                   "intent": {
                     "destructive": false,
@@ -86875,13 +86091,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -86918,13 +86127,6 @@
                   ],
                   "name": "post-fleet-agentless-policies",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "acknowledge-agent-version-incompatibility",
@@ -87067,13 +86269,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "acknowledge-breaking-changes",
                       "type": "boolean",
                       "required": false,
@@ -87123,13 +86318,6 @@
                   ],
                   "name": "post-fleet-agentless-policies-upgrade-dryrun",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "pkg-version",
@@ -87204,13 +86392,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -87263,13 +86444,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -87319,13 +86493,6 @@
                       "type": "string",
                       "required": false,
                       "summary": "ID of the cloud onboarding instance that manages the package policies. Required to change package policies managed by a cloud onboarding instance; only the onboarding flow is expected to set it. Requests that change a managed package policy without a matching ID are rejected with a 400 error, and `force` does not bypass this check. A bulk delete that includes such a package policy is rejected as a whole."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -88633,13 +87800,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -88676,13 +87836,6 @@
                   ],
                   "name": "post-fleet-enrollment-api-keys",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "expiration",
@@ -88737,13 +87890,6 @@
                   ],
                   "name": "post-fleet-enrollment-api-keys-bulk-delete",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "force-delete",
@@ -88832,13 +87978,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -88891,13 +88030,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -88947,13 +88079,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "ID of the callback record, as issued to the launched deployment."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -89072,13 +88197,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "id",
                       "type": "string",
                       "required": true
@@ -89117,36 +88235,7 @@
                     "fleet-internals"
                   ],
                   "name": "get-fleet-settings",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get settings",
                   "intent": {
                     "destructive": false,
@@ -89163,13 +88252,6 @@
                   ],
                   "name": "put-fleet-settings",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "additional-yaml-config",
@@ -89252,13 +88334,6 @@
                   ],
                   "name": "post-fleet-setup",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "input-file",
@@ -89440,13 +88515,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -89483,13 +88551,6 @@
                   ],
                   "name": "post-fleet-managed-integrations",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "acknowledge-agent-version-incompatibility",
@@ -89632,13 +88693,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "acknowledge-breaking-changes",
                       "type": "boolean",
                       "required": false,
@@ -89688,13 +88742,6 @@
                   ],
                   "name": "post-fleet-managed-integrations-upgrade-dryrun",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "pkg-version",
@@ -89769,13 +88816,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -89828,13 +88868,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -89884,13 +88917,6 @@
                       "type": "string",
                       "required": false,
                       "summary": "ID of the cloud onboarding instance that manages the package policies. Required to change package policies managed by a cloud onboarding instance; only the onboarding flow is expected to set it. Requests that change a managed package policy without a matching ID are rejected with a 400 error, and `force` does not bypass this check. A bulk delete that includes such a package policy is rejected as a whole."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -90044,13 +89070,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -90083,36 +89102,7 @@
                     "fleet-outputs"
                   ],
                   "name": "get-fleet-outputs",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get outputs",
                   "intent": {
                     "destructive": false,
@@ -90129,13 +89119,6 @@
                   ],
                   "name": "post-fleet-outputs",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "allow-edit",
@@ -90512,13 +89495,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -90571,13 +89547,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -90620,13 +89589,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The ID of the output"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -91007,13 +89969,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -91123,13 +90078,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -91176,13 +90124,6 @@
                         "simplified",
                         "legacy"
                       ]
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -91414,13 +90355,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "ids",
                       "type": "array",
                       "required": true,
@@ -91492,13 +90426,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -91562,13 +90489,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -91629,13 +90549,6 @@
                       "type": "string",
                       "required": false,
                       "summary": "ID of the cloud onboarding instance that manages the package policies. Required to change package policies managed by a cloud onboarding instance; only the onboarding flow is expected to set it. Requests that change a managed package policy without a matching ID are rejected with a 400 error, and `force` does not bypass this check. A bulk delete that includes such a package policy is rejected as a whole."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -91872,13 +90785,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "force",
                       "type": "boolean",
                       "required": false
@@ -91926,13 +90832,6 @@
                   ],
                   "name": "post-fleet-package-policies-upgrade",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "acknowledge-agent-version-incompatibility",
@@ -91992,13 +90891,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "package-policy-ids",
                       "type": "array",
                       "required": true,
@@ -92052,36 +90944,7 @@
                     "fleet-proxies"
                   ],
                   "name": "get-fleet-proxies",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get proxies",
                   "intent": {
                     "destructive": false,
@@ -92098,13 +90961,6 @@
                   ],
                   "name": "post-fleet-proxies",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "certificate",
@@ -92197,13 +91053,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -92256,13 +91105,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -92305,13 +91147,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The ID of the proxy"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -92403,13 +91238,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -92445,36 +91273,7 @@
                     "fleet-remote-synced-integrations"
                   ],
                   "name": "get-fleet-remote-synced-integrations-status",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get remote synced integrations status",
                   "intent": {
                     "destructive": false,
@@ -92497,36 +91296,7 @@
                     "fleet-server-hosts"
                   ],
                   "name": "get-fleet-fleet-server-hosts",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get Fleet Server hosts",
                   "intent": {
                     "destructive": false,
@@ -92543,13 +91313,6 @@
                   ],
                   "name": "post-fleet-fleet-server-hosts",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "allow-edit",
@@ -92658,13 +91421,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -92717,13 +91473,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -92766,13 +91515,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The ID of the Fleet Server host"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -92873,13 +91615,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "body",
                       "type": "string",
                       "required": false
@@ -92956,13 +91691,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -93008,13 +91736,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -93054,13 +91775,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The ID of the uninstall token"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -93510,13 +92224,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -93569,13 +92276,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -93618,13 +92318,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "An identifier for the pipeline. Pipeline ID must begin with a letter or underscore and can contain only letters, underscores, dashes, hyphens, and numbers.\n"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -93684,36 +92377,7 @@
                     "logstash"
                   ],
                   "name": "get-logstash-pipelines",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get all Logstash pipelines",
                   "intent": {
                     "destructive": false,
@@ -94520,13 +93184,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -94567,13 +93224,6 @@
                   ],
                   "name": "post-security-role-query",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "filters",
@@ -94725,13 +93375,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "When true, simulates the synchronization by returning only the list of actions that would be performed."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -95163,13 +93806,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -95212,13 +93848,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The role name."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -95281,13 +93910,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -95337,13 +93959,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "When true, a role is not overwritten if it already exists."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -95411,13 +94026,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "roles",
                       "type": "string",
                       "required": true
@@ -95477,13 +94085,6 @@
                       "type": "string",
                       "required": false,
                       "summary": "Limits encryption key rotation only to the saved objects with the specified type. By default, Kibana tries to rotate the encryption key for all saved object types that may contain encrypted attributes.\n"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -101843,13 +100444,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -101896,13 +100490,6 @@
                       "type": "string",
                       "required": false,
                       "summary": "Either `id` or `item_id` must be specified"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -101965,13 +100552,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -102008,13 +100588,6 @@
                   ],
                   "name": "create-endpoint-list-item",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "comments",
@@ -102112,13 +100685,6 @@
                   ],
                   "name": "update-endpoint-list-item",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "version",
@@ -102272,13 +100838,6 @@
                         "desc",
                         "asc"
                       ]
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -103502,36 +102061,7 @@
                     "security-endpoint-management-api"
                   ],
                   "name": "endpoint-get-actions-state",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get actions state",
                   "intent": {
                     "destructive": false,
@@ -105062,13 +103592,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -105102,13 +103625,6 @@
                   ],
                   "name": "schedule-monitoring-engine",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "input-file",
@@ -107585,13 +106101,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -107662,13 +106171,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -107705,13 +106207,6 @@
                   ],
                   "name": "create-exception-list",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "description",
@@ -107819,13 +106314,6 @@
                   ],
                   "name": "update-exception-list",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "version",
@@ -107980,13 +106468,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -108055,13 +106536,6 @@
                         "true",
                         "false"
                       ]
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -108147,13 +106621,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -108210,13 +106677,6 @@
                       "type": "string",
                       "required": false,
                       "summary": "A `.ndjson` file containing the exception list"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -108277,13 +106737,6 @@
                         "agnostic",
                         "single"
                       ]
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -108357,13 +106810,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -108400,13 +106846,6 @@
                   ],
                   "name": "create-exception-list-item",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "comments",
@@ -108531,13 +106970,6 @@
                   ],
                   "name": "update-exception-list-item",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "version",
@@ -108746,13 +107178,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -108820,13 +107245,6 @@
                       "type": "string",
                       "required": false,
                       "summary": "Search filter clause"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -114705,13 +113123,6 @@
                   "parameters": [
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "aliases",
                       "type": "array",
                       "required": true,
@@ -114887,13 +113298,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -114930,13 +113334,6 @@
                   ],
                   "name": "post-spaces-space",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "reserved",
@@ -115056,13 +113453,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -115115,13 +113505,6 @@
                     },
                     {
                       "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
                       "name": "input-file",
                       "type": "string",
                       "required": false,
@@ -115164,13 +113547,6 @@
                       "type": "string",
                       "required": true,
                       "summary": "The space identifier. You are unable to change the ID with the update operation."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -117488,36 +115864,7 @@
                     "system"
                   ],
                   "name": "get-features",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get features",
                   "intent": {
                     "destructive": false,
@@ -117547,13 +115894,6 @@
                       "type": "boolean",
                       "required": false,
                       "summary": "Set to \"true\" to get the response in v8 format."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
                     },
                     {
                       "role": "flag",
@@ -117919,36 +116259,7 @@
                     "task-manager"
                   ],
                   "name": "task-manager-health",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get the task manager health",
                   "intent": {
                     "destructive": false,
@@ -117971,36 +116282,7 @@
                     "universal-profiling"
                   ],
                   "name": "get-profiling-setup-es-resources",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get Universal Profiling setup status",
                   "intent": {
                     "destructive": false,
@@ -118017,13 +116299,6 @@
                   ],
                   "name": "post-profiling-setup-es-resources",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "input-file",
@@ -118065,36 +116340,7 @@
                     "upgrade"
                   ],
                   "name": "get-upgrade-status",
-                  "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
-                    {
-                      "role": "flag",
-                      "name": "input-file",
-                      "type": "string",
-                      "required": false,
-                      "summary": "path to a JSON file to use as command input"
-                    },
-                    {
-                      "role": "dryRun",
-                      "name": "dry-run",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "validate all inputs and exit without performing any action"
-                    },
-                    {
-                      "role": "flag",
-                      "name": "no-validate",
-                      "type": "boolean",
-                      "required": false,
-                      "summary": "skip input validation and send the request as-is"
-                    }
-                  ],
+                  "parameters": [],
                   "summary": "Get the upgrade readiness status",
                   "intent": {
                     "destructive": false,
@@ -118252,13 +116498,6 @@
                   ],
                   "name": "post-security-session-invalidate",
                   "parameters": [
-                    {
-                      "role": "flag",
-                      "name": "space-id",
-                      "type": "string",
-                      "required": false,
-                      "summary": "The Kibana space to run the request in. Defaults to the default space."
-                    },
                     {
                       "role": "flag",
                       "name": "match",
