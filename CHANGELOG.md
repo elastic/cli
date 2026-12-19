@@ -4,6 +4,13 @@
 
 Process exit stays 1. Codes 2-5 are reserved and not emitted. `--json` config-load failures use `missing_config` or `config_invalid`. HTTP 401 is `auth_required`, 404 is `not_found`. See `elastic help exit-codes`. Relates to #634.
 
+## [0.10.1](https://github.com/elastic/cli/compare/v0.10.0...v0.10.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **kibana:** Remove support for Kibana space IDs from several APIs ([#876](https://github.com/elastic/cli/issues/876)) ([9277eb0](https://github.com/elastic/cli/commit/9277eb077ad01c94dbd0e963c073f33e0ad54463))
+
 ## [0.10.0](https://github.com/elastic/cli/compare/v0.9.0...v0.10.0) (2026-12-17)
 
 
