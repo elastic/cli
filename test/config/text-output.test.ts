@@ -5,7 +5,7 @@
 
 import { describe, it, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Command } from 'commander'
@@ -82,6 +82,58 @@ describe('config commands text output', () => {
     assert.equal(out, '* local\n  staging\n')
   })
 
+  it('context list pads names with descriptions and leaves other rows unpadded', async () => {
+    const own = join(dir, 'descriptions.yml')
+    await writeFile(own, [
+      'current_context: metrics',
+      'contexts:',
+      '  metrics:',
+      '    description: |-',
+      '      Nightly benchmarks',
+      '      Includes failed races',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '  界:',
+      '    description: Wide name',
+      '    elasticsearch: { url: "http://localhost:9201" }',
+      '  a:',
+      '    description: Short name',
+      '    elasticsearch: { url: "http://localhost:9201" }',
+      '  監視履歴:',
+      '    elasticsearch: { url: "http://localhost:9201" }',
+      '  "legacy ":',
+      '    elasticsearch: { url: "http://localhost:9201" }',
+      '  blank:',
+      '    description: "  "',
+      '    elasticsearch: { url: "http://localhost:9201" }',
+      '',
+    ].join('\n'))
+    assert.equal(await runText(['context', 'list', '--config-file', own]), [
+      '* metrics  Nightly benchmarks Includes failed races',
+      '  界        Wide name',
+      '  a        Short name',
+      '  監視履歴',
+      '  legacy ',
+      '  blank',
+      '',
+    ].join('\n'))
+    assert.equal(await runText(['current-context', 'get', '--config-file', own]), 'metrics\n')
+  })
+
+  it('context list prints warnings below the context rows in text mode', async () => {
+    const own = join(dir, 'invalid-description.yml')
+    await writeFile(own, [
+      'current_context: archive',
+      'contexts:',
+      '  archive:',
+      '    description: 2024',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '',
+    ].join('\n'))
+    const { stdout, stderr } = await runCapture(['context', 'list', '--config-file', own])
+    assert.equal(stdout, '* archive\nWarning: description for context "archive" must be a string. Quote it in the config file or remove it.\n')
+    assert.equal(stderr, '')
+  })
+
   it('current-context set prints a switch confirmation', async () => {
     const out = await runText(['current-context', 'set', 'staging', '--config-file', cfg])
     assert.match(out, /^Switched to context 'staging'\.\n/)
@@ -128,6 +180,7 @@ describe('config commands text output', () => {
     Object.defineProperty(process.stdin, 'isTTY', { value: undefined, configurable: true, writable: true })
     try {
       const { stderr } = await runCapture(['context', 'edit', 'staging', '--config-file', cfg])
+      assert.match(stderr, /--description/)
       assert.match(stderr, /--es-url/)
       assert.match(stderr, /--es-api-key/)
       assert.match(stderr, /not a TTY/)

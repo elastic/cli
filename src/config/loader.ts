@@ -432,11 +432,15 @@ export async function loadConfig (options: LoadConfigOptions = {}): Promise<Load
   }
 
   // Step 4: resolve expressions only in active context and commands (in parallel)
+  // Description is display metadata. It must neither trigger expression resolution
+  // nor block service commands when a hand-edited config contains a non-string value.
+  const contextFields = { ...contexts[resolvedContextName] }
+  delete contextFields['description']
   let resolvedRawContext: unknown
   let resolvedRawCommands: unknown
   try {
     [resolvedRawContext, resolvedRawCommands] = await Promise.all([
-      resolveExpressions(contexts[resolvedContextName], `contexts.${resolvedContextName}`),
+      resolveExpressions(contextFields, `contexts.${resolvedContextName}`),
       rawCommands != null ? resolveExpressions(rawCommands, 'commands') : undefined,
     ])
   } catch (err) {

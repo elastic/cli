@@ -180,6 +180,94 @@ describe('elastic config (integration)', () => {
     assert.deepEqual(out.contexts, [{ name: 'local', current: true }])
   })
 
+  it('context list reports non-string descriptions as JSON warnings', async () => {
+    const own = join(dir, 'invalid-descriptions.yml')
+    await writeFile(own, [
+      'current_context: local',
+      'contexts:',
+      '  local:',
+      '    description:',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '  archive:',
+      '    description: 2024',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '  named:',
+      '    description: "2024"',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '',
+    ].join('\n'))
+
+    const result = run(['config', 'context', 'list', '--config-file', own])
+    assert.equal(result.exitCode, 0, result.stderr)
+    assert.deepEqual(result.json, {
+      configFile: own,
+      current: 'local',
+      contexts: [
+        { name: 'local', current: true },
+        { name: 'archive', current: false },
+        { name: 'named', current: false, description: '2024' },
+      ],
+      warnings: [
+        'description for context "local" must be a string. Quote it in the config file or remove it.',
+        'description for context "archive" must be a string. Quote it in the config file or remove it.',
+      ],
+    })
+    assert.equal(result.stderr, '')
+  })
+
+  it('adds, edits, lists, and clears a context description', async () => {
+    const own = join(dir, 'descriptions.yml')
+    const url = 'http://localhost:9200'
+    await writeFile(own, `current_context: legacy\ncontexts:\n  legacy:\n    elasticsearch:\n      url: ${url}\n`)
+    const add = run([
+      'config', 'context', 'add', 'metrics', '--config-file', own, '--inline-secrets',
+      '--es-url', url, '--description', 'Benchmark results: staging #1',
+    ])
+    assert.equal(add.exitCode, 0, add.stderr)
+
+    function list (): unknown {
+      const result = run(['config', 'context', 'list', '--config-file', own])
+      assert.equal(result.exitCode, 0, result.stderr)
+      return result.json
+    }
+
+    assert.deepEqual(list(), {
+      configFile: own,
+      current: 'legacy',
+      contexts: [
+        { name: 'legacy', current: true },
+        { name: 'metrics', current: false, description: 'Benchmark results: staging #1' },
+      ],
+    })
+
+    const description = 'Nightly benchmarks\nIncludes failed races'
+    const edit = run(['config', 'context', 'edit', 'metrics', '--config-file', own, '--inline-secrets', '--description', description])
+    assert.equal(edit.exitCode, 0, edit.stderr)
+    const parsed = parseYaml(await readFile(own, 'utf-8')) as { contexts: Record<string, unknown> }
+    assert.deepEqual(parsed.contexts['metrics'], { description, elasticsearch: { url } })
+    assert.deepEqual(list(), {
+      configFile: own,
+      current: 'legacy',
+      contexts: [{ name: 'legacy', current: true }, { name: 'metrics', current: false, description }],
+    })
+
+    const clear = run(['config', 'context', 'edit', 'metrics', '--config-file', own, '--inline-secrets', '--description', ''])
+    assert.equal(clear.exitCode, 0, clear.stderr)
+    assert.deepEqual(list(), {
+      configFile: own,
+      current: 'legacy',
+      contexts: [{ name: 'legacy', current: true }, { name: 'metrics', current: false }],
+    })
+  })
+
+  it('context add with only a description still requires a service', async () => {
+    const own = join(dir, 'description-only.yml')
+    const res = run(['config', 'context', 'add', 'bare', '--config-file', own, '--description', 'No service'])
+    assert.equal(res.exitCode, 1)
+    assert.equal((res.json as { error?: { code: string } }).error?.code, 'no_fields')
+    await assert.rejects(stat(own), { code: 'ENOENT' })
+  })
+
   it('context add second context keeps current_context on the first', () => {
     const res = run([
       'config', 'context', 'add', 'staging',
