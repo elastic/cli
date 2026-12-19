@@ -24394,7 +24394,7 @@
                       "summary": "confirm destructive action without prompting"
                     }
                   ],
-                  "summary": "Delete a legacy index template.",
+                  "summary": "Delete a legacy index template. (deprecated: since 7.8.0)",
                   "intent": {
                     "destructive": true,
                     "idempotent": true,
@@ -26937,7 +26937,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Get legacy index templates.",
+                  "summary": "Get legacy index templates. (deprecated: since 7.8.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -28599,7 +28599,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Create or update a legacy index template.",
+                  "summary": "Create or update a legacy index template. (deprecated: since 7.8.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -30913,7 +30913,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Perform streaming chat completion inference on the service.",
+                  "summary": "Perform streaming chat completion inference on the service. (deprecated: since 9.6.0)",
                   "intent": {
                     "requiresAuth": true
                   }
@@ -33393,7 +33393,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Create an ELSER inference endpoint.",
+                  "summary": "Create an ELSER inference endpoint. (deprecated: since 8.16.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -39370,7 +39370,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Force buffered data to be processed.",
+                  "summary": "Force buffered data to be processed. (deprecated: since 9.1.0)",
                   "intent": {
                     "requiresAuth": true
                   }
@@ -41897,7 +41897,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Send data to an anomaly detection job for analysis.",
+                  "summary": "Send data to an anomaly detection job for analysis. (deprecated: since 7.11.0)",
                   "intent": {
                     "requiresAuth": true
                   }
@@ -48042,7 +48042,7 @@
                       "summary": "confirm destructive action without prompting"
                     }
                   ],
-                  "summary": "Delete a rollup job.",
+                  "summary": "Delete a rollup job. (deprecated: since 8.11.0)",
                   "intent": {
                     "destructive": true,
                     "idempotent": true,
@@ -48116,7 +48116,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Get rollup job information.",
+                  "summary": "Get rollup job information. (deprecated: since 8.11.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -48190,7 +48190,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Get the rollup job capabilities.",
+                  "summary": "Get the rollup job capabilities. (deprecated: since 8.11.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -48265,7 +48265,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Get the rollup index capabilities.",
+                  "summary": "Get the rollup index capabilities. (deprecated: since 8.11.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -48395,7 +48395,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Create a rollup job.",
+                  "summary": "Create a rollup job. (deprecated: since 8.11.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -48512,7 +48512,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Search rolled-up data.",
+                  "summary": "Search rolled-up data. (deprecated: since 8.11.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -48586,7 +48586,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Start rollup jobs.",
+                  "summary": "Start rollup jobs. (deprecated: since 8.11.0)",
                   "intent": {
                     "requiresAuth": true
                   }
@@ -48671,7 +48671,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Stop rollup jobs.",
+                  "summary": "Stop rollup jobs. (deprecated: since 8.11.0)",
                   "intent": {
                     "requiresAuth": true
                   }
@@ -48837,7 +48837,7 @@
                       "summary": "confirm destructive action without prompting"
                     }
                   ],
-                  "summary": "Delete a behavioral analytics collection.",
+                  "summary": "Delete a behavioral analytics collection. (deprecated: since 9.0.0)",
                   "intent": {
                     "destructive": true,
                     "idempotent": true,
@@ -48987,7 +48987,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Get behavioral analytics collections.",
+                  "summary": "Get behavioral analytics collections. (deprecated: since 9.0.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
@@ -49174,7 +49174,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Create a behavioral analytics collection event.",
+                  "summary": "Create a behavioral analytics collection event. (deprecated: since 9.0.0)",
                   "intent": {
                     "requiresAuth": true
                   }
@@ -49332,7 +49332,7 @@
                       "summary": "skip input validation and send the request as-is"
                     }
                   ],
-                  "summary": "Create a behavioral analytics collection.",
+                  "summary": "Create a behavioral analytics collection. (deprecated: since 9.0.0)",
                   "intent": {
                     "destructive": false,
                     "idempotent": true,
