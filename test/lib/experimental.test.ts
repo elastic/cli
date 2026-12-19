@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { ACCEPT_EXPERIMENTAL_OPTION, warnIfExperimental } from '../../src/lib/experimental.ts'
 import type { ParsedResult } from '../../src/factory.ts'
@@ -35,6 +35,22 @@ describe('warnIfExperimental', () => {
   const docs = { label: 'docs search', status: 'in active development', advice: 'Not yet suited for scripts or automation.' }
   const nightshift = { label: 'nightshift ask', status: 'subject to significant changes before it reaches a stable state' }
 
+  // Colors depend on the ambient env too: clear it so the exact-output assertions are deterministic.
+  let prevNoColor: string | undefined
+  let prevForceColor: string | undefined
+  beforeEach(() => {
+    prevNoColor = process.env.NO_COLOR
+    prevForceColor = process.env.FORCE_COLOR
+    delete process.env.NO_COLOR
+    delete process.env.FORCE_COLOR
+  })
+  afterEach(() => {
+    if (prevNoColor === undefined) delete process.env.NO_COLOR
+    else process.env.NO_COLOR = prevNoColor
+    if (prevForceColor === undefined) delete process.env.FORCE_COLOR
+    else process.env.FORCE_COLOR = prevForceColor
+  })
+
   it('writes the banner with an advice line', () => {
     const err = capture()
     withStderrTTY(false, () => { warnIfExperimental(parsed(), docs, err) })
@@ -56,6 +72,19 @@ describe('warnIfExperimental', () => {
     withStderrTTY(true, () => { warnIfExperimental(parsed(), nightshift, tty) })
     assert.ok(tty.text().startsWith('\x1b[33mWarning: "nightshift ask"'))
     assert.ok(tty.text().endsWith('\x1b[0m'))
+  })
+
+  it('does not color the banner under NO_COLOR even when stderr is a TTY', () => {
+    const prev = process.env.NO_COLOR
+    process.env.NO_COLOR = '1'
+    try {
+      const tty = capture()
+      withStderrTTY(true, () => { warnIfExperimental(parsed(), nightshift, tty) })
+      assert.ok(!tty.text().includes('\x1b['), `unexpected ANSI, got: ${JSON.stringify(tty.text())}`)
+    } finally {
+      if (prev === undefined) delete process.env.NO_COLOR
+      else process.env.NO_COLOR = prev
+    }
   })
 
   it('is suppressed by --accept-experimental', () => {

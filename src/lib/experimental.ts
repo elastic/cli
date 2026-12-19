@@ -4,6 +4,7 @@
  */
 
 import type { OptionDefinition, ParsedResult } from '../factory-core.ts'
+import { colorsEnabled } from './colors.ts'
 
 /** The `--accept-experimental` flag that experimental commands declare to suppress their warning. */
 export const ACCEPT_EXPERIMENTAL_OPTION: OptionDefinition = {
@@ -39,5 +40,5 @@ export function warnIfExperimental (
   const text =
     `Warning: "${notice.label}" is experimental and ${notice.status}.\n` +
     `         ${notice.advice != null ? `${notice.advice} ${suppress}` : suppress}\n\n`
-  stderr.write(process.stderr.isTTY === true ? `\x1b[33m${text}\x1b[0m` : text)
+  stderr.write(colorsEnabled(process.stderr.isTTY === true) ? `\x1b[33m${text}\x1b[0m` : text)
 }

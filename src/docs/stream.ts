@@ -4,6 +4,7 @@
  */
 
 import type { AskStreamEvent } from './client.ts'
+import { colorsEnabled } from '../lib/colors.ts'
 
 /**
  * Split the first complete paragraph from `text`, where a paragraph boundary
@@ -39,15 +40,34 @@ const REFERENCES_MARKER = '<!--REFERENCES'
 export function startSpinner (err: { write: (s: string) => boolean }, initialPhase = 'Thinking…'): SpinnerHandle {
   let phase = initialPhase
   let frame = 0
+  // \x1b[K clears the line but is an ANSI escape: omit it when colors are off.
+  // Without it, pad over the previous line with spaces so shorter phases and
+  // stop() do not leave stale spinner text behind.
+  const ansiClear = colorsEnabled(process.stderr.isTTY === true)
+  let visible = ''
+  const writeLine = (text: string): void => {
+    if (ansiClear) {
+      err.write(`\r\x1b[K${text}`)
+    } else {
+      const padding = ' '.repeat(Math.max(0, visible.length - text.length))
+      err.write(`\r${text}${padding}`)
+    }
+    visible = text
+  }
   const interval = setInterval(() => {
-    err.write(`\r\x1b[K${SPINNER_FRAMES[frame++ % SPINNER_FRAMES.length]} ${phase}`)
+    writeLine(`${SPINNER_FRAMES[frame++ % SPINNER_FRAMES.length]} ${phase}`)
   }, 80)
 
   return {
     setPhase: (p: string) => { phase = p },
     stop: () => {
       clearInterval(interval)
-      err.write('\r\x1b[K')
+      if (ansiClear) {
+        err.write('\r\x1b[K')
+      } else {
+        err.write(`\r${' '.repeat(visible.length)}\r`)
+        visible = ''
+      }
     },
   }
 }
