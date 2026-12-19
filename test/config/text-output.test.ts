@@ -165,6 +165,7 @@ describe('config commands text output', () => {
     Object.defineProperty(process.stdin, 'isTTY', { value: undefined, configurable: true, writable: true })
     try {
       const { stderr } = await runCapture(['context', 'edit', 'staging', '--config-file', cfg])
+      assert.match(stderr, /--description/)
       assert.match(stderr, /--es-url/)
       assert.match(stderr, /--es-api-key/)
       assert.match(stderr, /not a TTY/)

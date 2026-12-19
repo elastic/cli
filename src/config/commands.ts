@@ -245,11 +245,15 @@ async function handleContextList (options: Record<string, string | number | bool
   return {
     configFile: path,
     current: config.current_context,
-    contexts: Object.entries(config.contexts).map(([name, context]) => ({
-      name,
-      current: name === config.current_context,
-      ...(typeof context?.description === 'string' && { description: context.description }),
-    })),
+    contexts: Object.entries(config.contexts).map(([name, context]) => {
+      const entry = { name, current: name === config.current_context }
+      const description = context?.description
+      if (typeof description === 'string') return { ...entry, description }
+      if (description !== undefined) {
+        process.stderr.write(`Warning: description for context ${JSON.stringify(name)} must be a string. Quote it in the config file or remove it.\n`)
+      }
+      return entry
+    }),
   }
 }
 

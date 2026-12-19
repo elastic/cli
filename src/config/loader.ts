@@ -432,8 +432,10 @@ export async function loadConfig (options: LoadConfigOptions = {}): Promise<Load
   }
 
   // Step 4: resolve expressions only in active context and commands (in parallel)
-  // Keep the description literal so prose mentioning resolver syntax cannot trigger it.
-  const { description, ...contextFields } = contexts[resolvedContextName]!
+  // Description is display metadata. It must neither trigger expression resolution
+  // nor block service commands when a hand-edited config contains a non-string value.
+  const contextFields = { ...contexts[resolvedContextName] }
+  delete contextFields['description']
   let resolvedRawContext: unknown
   let resolvedRawCommands: unknown
   try {
@@ -450,7 +452,7 @@ export async function loadConfig (options: LoadConfigOptions = {}): Promise<Load
   }
 
   // Step 5: validate active context and commands with full schemas.
-  const contextParsed = ContextSchema.safeParse({ ...resolvedRawContext as typeof contextFields, description })
+  const contextParsed = ContextSchema.safeParse(resolvedRawContext)
   if (!contextParsed.success) {
     return { ok: false, error: { message: formatAjvErrors(contextParsed.errors) } }
   }

@@ -229,6 +229,24 @@ describe('loadConfig -- default current_context', () => {
       value: { context: { elasticsearch: { url: 'http://localhost:9200' } } },
     })
   })
+
+  for (const description of ['', ' 2024', ' false', ' ["$(example:placeholder)"]', ' { summary: staging }']) {
+    it(`loads services with a non-string description (${description.trim() || 'blank'})`, async (t) => {
+      const configPath = await tmpConfig(t, [
+        'current_context: local',
+        'contexts:',
+        '  local:',
+        `    description:${description}`,
+        '    elasticsearch: { url: "http://localhost:9200" }',
+        '',
+      ].join('\n'))
+      assert.deepEqual(await loadConfig({ configPath }), {
+        ok: true,
+        contextName: 'local',
+        value: { context: { elasticsearch: { url: 'http://localhost:9200' } } },
+      })
+    })
+  }
 })
 
 // ---------------------------------------------------------------------------

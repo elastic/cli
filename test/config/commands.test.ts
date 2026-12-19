@@ -180,6 +180,40 @@ describe('elastic config (integration)', () => {
     assert.deepEqual(out.contexts, [{ name: 'local', current: true }])
   })
 
+  it('context list warns about non-string descriptions and omits them from JSON', async () => {
+    const own = join(dir, 'invalid-descriptions.yml')
+    await writeFile(own, [
+      'current_context: local',
+      'contexts:',
+      '  local:',
+      '    description:',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '  archive:',
+      '    description: 2024',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '  named:',
+      '    description: "2024"',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '',
+    ].join('\n'))
+
+    const result = run(['config', 'context', 'list', '--config-file', own])
+    assert.equal(result.exitCode, 0, result.stderr)
+    assert.deepEqual(result.json, {
+      configFile: own,
+      current: 'local',
+      contexts: [
+        { name: 'local', current: true },
+        { name: 'archive', current: false },
+        { name: 'named', current: false, description: '2024' },
+      ],
+    })
+    assert.deepEqual(result.stderr.trimEnd().split('\n'), [
+      'Warning: description for context "local" must be a string. Quote it in the config file or remove it.',
+      'Warning: description for context "archive" must be a string. Quote it in the config file or remove it.',
+    ])
+  })
+
   it('adds, edits, lists, and clears a context description', async () => {
     const own = join(dir, 'descriptions.yml')
     const url = 'http://localhost:9200'
