@@ -8,9 +8,6 @@ import type { JsonValue } from './factory.ts'
 import { colorsEnabled, stripAnsi } from './lib/colors.ts'
 import { isPlainObject } from './lib/type-guards.ts'
 
-// Re-exported so existing consumers and tests can keep importing from output.ts.
-export { colorsEnabled, stripAnsi }
-
 /** Next-command hint after 401/403. JSON errors put this in `error.hint`. */
 export const AUTH_FAILURE_HINT =
   'Run `elastic status --json` to see which service failed, then `elastic config context edit`.'
@@ -76,7 +73,8 @@ export function renderTable(rows: FlatRecord[]): string {
   const table = new Table({ head: headers })
 
   for (const row of rows) {
-    table.push(headers.map((h) => String(row[h] ?? '')))
+    // hasOwn: a missing key must render empty, not an inherited Object.prototype member.
+    table.push(headers.map((h) => String((Object.hasOwn(row, h) ? row[h] : null) ?? '')))
   }
 
   const text = table.toString() + '\n'
@@ -99,7 +97,7 @@ export function renderTsv (rows: FlatRecord[]): string {
   const headers = collectHeaders(rows)
   const lines = [headers.map(sanitize).join('\t')]
   for (const row of rows) {
-    lines.push(headers.map((h) => sanitize(row[h] ?? null)).join('\t'))
+    lines.push(headers.map((h) => sanitize(Object.hasOwn(row, h) ? (row[h] ?? null) : null)).join('\t'))
   }
   return lines.join('\n') + '\n'
 }

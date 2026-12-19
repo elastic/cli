@@ -4,7 +4,7 @@
  */
 
 /**
- * Strips ANSI SGR escape sequences. Exported for tests guarding the no-ANSI contract.
+ * Strips ANSI SGR escape sequences.
  *
  * Kept in a dependency-free module so lightweight paths (logo, banners, status)
  * can honor color settings without loading the table renderer.

@@ -5,7 +5,8 @@
 
 import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { renderText, renderTable, renderTsv, colorsEnabled, formatHandlerError, formatTextResponse } from '../src/output.ts'
+import { renderText, renderTable, renderTsv, formatHandlerError, formatTextResponse } from '../src/output.ts'
+import { colorsEnabled } from '../src/lib/colors.ts'
 
 describe('formatTextResponse', () => {
   it('prints nothing for an empty CAT body', () => {
@@ -103,6 +104,12 @@ describe('renderTable', () => {
     assert.match(out, /b/)
     assert.match(out, /3/)
   })
+
+  it('renders a missing key as empty instead of an inherited prototype member', () => {
+    const out = renderTable([{ a: 1 }, { constructor: 'v' }])
+    assert.doesNotMatch(out, /native code/)
+    assert.match(out, /v/)
+  })
 })
 
 describe('renderText', () => {
@@ -188,6 +195,11 @@ describe('renderText', () => {
 
     it('includes keys that first appear in a later row', () => {
       assert.equal(renderTsv([{ a: 1 }, { a: 2, b: 3 }]), 'a\tb\n1\t\n2\t3\n')
+    })
+
+    it('renders a missing key as empty instead of an inherited prototype member', () => {
+      assert.equal(renderTsv([{ a: 1 }, { constructor: 'v' }]), 'a\tconstructor\n1\t\n\tv\n')
+      assert.equal(renderTsv([{ a: 1 }, { toString: 'v' }]), 'a\ttoString\n1\t\n\tv\n')
     })
   })
 
