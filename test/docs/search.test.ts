@@ -165,7 +165,11 @@ describe('createSearchCommand', () => {
 
   it('emits ANSI-colored experimental banner when stderr is a TTY', async () => {
     const prevIsTTY = process.stderr.isTTY
+    const prevNoColor = process.env.NO_COLOR
+    const prevForceColor = process.env.FORCE_COLOR
     Object.defineProperty(process.stderr, 'isTTY', { value: true, configurable: true })
+    delete process.env.NO_COLOR
+    delete process.env.FORCE_COLOR
     try {
       const stderrOutput: string[] = []
       const cmd = createSearchCommand({
@@ -186,6 +190,10 @@ describe('createSearchCommand', () => {
       assert.ok(banner.includes('\x1b[33m'), 'Expected ANSI yellow color code')
     } finally {
       Object.defineProperty(process.stderr, 'isTTY', { value: prevIsTTY, configurable: true })
+      if (prevNoColor === undefined) delete process.env.NO_COLOR
+      else process.env.NO_COLOR = prevNoColor
+      if (prevForceColor === undefined) delete process.env.FORCE_COLOR
+      else process.env.FORCE_COLOR = prevForceColor
     }
   })
 

@@ -5,17 +5,20 @@
 
 import * as util from 'node:util'
 import { Marked } from 'marked'
+import { colorsEnabled } from '../lib/colors.ts'
 
 // Callers load this module with a dynamic import so `docs --help` and shell
 // completion do not pay for loading marked.
 
 /**
- * Whether stdout takes ANSI styling: a TTY whose `hasColors()` allows it
- * (honors NO_COLOR, FORCE_COLOR and TERM). Checked here instead of through
+ * Whether stdout takes ANSI styling. `colorsEnabled` decides first so NO_COLOR
+ * wins over FORCE_COLOR (Node's `hasColors()` checks FORCE_COLOR first); then
+ * `hasColors()` supplies the TERM color depth. Checked here instead of through
  * styleText's own `validateStream`, which Node only has from 22.13.
  */
 function stdoutHasColors (): boolean {
-  return typeof util.styleText === 'function' && process.stdout.isTTY === true && process.stdout.hasColors()
+  if (!colorsEnabled(process.stdout.isTTY === true)) return false
+  return typeof util.styleText === 'function' && process.stdout.hasColors()
 }
 
 const indent = (text: string, pad: string): string => text.replace(/^(?=.)/gm, pad)

@@ -4,6 +4,7 @@
  */
 
 import type { AskStreamEvent } from './client.ts'
+import { colorsEnabled } from '../lib/colors.ts'
 
 /**
  * Split the first complete paragraph from `text`, where a paragraph boundary
@@ -39,10 +40,10 @@ const REFERENCES_MARKER = '<!--REFERENCES'
 export function startSpinner (err: { write: (s: string) => boolean }, initialPhase = 'Thinking…'): SpinnerHandle {
   let phase = initialPhase
   let frame = 0
-  // \x1b[K clears the line but is an ANSI escape: omit it under NO_COLOR.
+  // \x1b[K clears the line but is an ANSI escape: omit it when colors are off.
   // Without it, pad over the previous line with spaces so shorter phases and
   // stop() do not leave stale spinner text behind.
-  const ansiClear = process.env.NO_COLOR === undefined
+  const ansiClear = colorsEnabled(process.stderr.isTTY === true)
   let visible = ''
   const writeLine = (text: string): void => {
     if (ansiClear) {

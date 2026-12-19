@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { colorsEnabled } from './colors.ts'
+
 const RESET = '\x1b[0m'
 const BOLD = '\x1b[1m'
 const DIM = '\x1b[2m'
@@ -17,14 +19,11 @@ function color256(n: number): string {
 
 type ColorLevel = 0 | 1 | 2 | 3
 
-import { colorsEnabled } from './colors.ts'
-
 function isTTY(): boolean {
   return !!process.stdout.isTTY
 }
 
 function detectColorLevel(): ColorLevel {
-  if (process.env.NO_COLOR !== undefined) return 0
   if (process.env.COLORTERM === 'truecolor' || process.env.COLORTERM === '24bit') return 3
   if (process.env.TERM?.includes('256')) return 2
   return 1

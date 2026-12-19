@@ -52,10 +52,34 @@ describe('warnIfExperimental', () => {
   })
 
   it('colors the banner yellow only when stderr is a TTY', () => {
-    const tty = capture()
-    withStderrTTY(true, () => { warnIfExperimental(parsed(), nightshift, tty) })
-    assert.ok(tty.text().startsWith('\x1b[33mWarning: "nightshift ask"'))
-    assert.ok(tty.text().endsWith('\x1b[0m'))
+    const prevNoColor = process.env.NO_COLOR
+    const prevForceColor = process.env.FORCE_COLOR
+    delete process.env.NO_COLOR
+    delete process.env.FORCE_COLOR
+    try {
+      const tty = capture()
+      withStderrTTY(true, () => { warnIfExperimental(parsed(), nightshift, tty) })
+      assert.ok(tty.text().startsWith('\x1b[33mWarning: "nightshift ask"'))
+      assert.ok(tty.text().endsWith('\x1b[0m'))
+    } finally {
+      if (prevNoColor === undefined) delete process.env.NO_COLOR
+      else process.env.NO_COLOR = prevNoColor
+      if (prevForceColor === undefined) delete process.env.FORCE_COLOR
+      else process.env.FORCE_COLOR = prevForceColor
+    }
+  })
+
+  it('does not color the banner under NO_COLOR even when stderr is a TTY', () => {
+    const prev = process.env.NO_COLOR
+    process.env.NO_COLOR = '1'
+    try {
+      const tty = capture()
+      withStderrTTY(true, () => { warnIfExperimental(parsed(), nightshift, tty) })
+      assert.ok(!tty.text().includes('\x1b['), `unexpected ANSI, got: ${JSON.stringify(tty.text())}`)
+    } finally {
+      if (prev === undefined) delete process.env.NO_COLOR
+      else process.env.NO_COLOR = prev
+    }
   })
 
   it('is suppressed by --accept-experimental', () => {

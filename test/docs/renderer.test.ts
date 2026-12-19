@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { afterEach, describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { renderMarkdown } from '../../src/docs/renderer.ts'
 
@@ -113,7 +113,22 @@ describe('renderMarkdown', () => {
 
     describe('default', () => {
       const { isTTY, hasColors } = process.stdout
-      afterEach(() => { Object.assign(process.stdout, { isTTY, hasColors }) })
+      // Colors depend on the ambient env too: clear it so these tests are deterministic.
+      let prevNoColor: string | undefined
+      let prevForceColor: string | undefined
+      beforeEach(() => {
+        prevNoColor = process.env.NO_COLOR
+        prevForceColor = process.env.FORCE_COLOR
+        delete process.env.NO_COLOR
+        delete process.env.FORCE_COLOR
+      })
+      afterEach(() => {
+        Object.assign(process.stdout, { isTTY, hasColors })
+        if (prevNoColor === undefined) delete process.env.NO_COLOR
+        else process.env.NO_COLOR = prevNoColor
+        if (prevForceColor === undefined) delete process.env.FORCE_COLOR
+        else process.env.FORCE_COLOR = prevForceColor
+      })
 
       it('styles output when stdout is a color-capable TTY', () => {
         Object.assign(process.stdout, { isTTY: true, hasColors: () => true })
@@ -128,6 +143,23 @@ describe('renderMarkdown', () => {
       it('renders plain text when stdout is not a TTY', () => {
         Object.assign(process.stdout, { isTTY: false, hasColors: () => true })
         assert.equal(renderMarkdown('**b**'), 'b')
+      })
+
+      it('lets NO_COLOR win over FORCE_COLOR', () => {
+        // hasColors() is what Node would return with FORCE_COLOR set; NO_COLOR must still win.
+        Object.assign(process.stdout, { isTTY: true, hasColors: () => true })
+        const prevNoColor = process.env.NO_COLOR
+        const prevForceColor = process.env.FORCE_COLOR
+        process.env.NO_COLOR = '1'
+        process.env.FORCE_COLOR = '1'
+        try {
+          assert.equal(renderMarkdown('**b**'), 'b')
+        } finally {
+          if (prevNoColor === undefined) delete process.env.NO_COLOR
+          else process.env.NO_COLOR = prevNoColor
+          if (prevForceColor === undefined) delete process.env.FORCE_COLOR
+          else process.env.FORCE_COLOR = prevForceColor
+        }
       })
     })
   })
