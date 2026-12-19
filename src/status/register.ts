@@ -136,12 +136,10 @@ export function registerStatusCommand (): OpaqueCommandHandle {
     name: 'status',
     description: 'Verify connectivity and authentication for the active context',
     handler: statusHandler,
-    formatOutput: (result, parsed) => {
+    formatOutput: (result) => {
       const isTTY = process.stdout.isTTY === true
-      const flagOff = parsed.options['color'] === false
       // Piped output stays plain regardless of FORCE_COLOR; colors only apply on a TTY.
-      const plain = !isTTY || flagOff || !colorsEnabled(isTTY)
-      return formatStatusText(result as unknown as StatusResult, { plain })
+      return formatStatusText(result as unknown as StatusResult, { plain: !isTTY || !colorsEnabled(isTTY) })
     },
   })
 }

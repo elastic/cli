@@ -5,7 +5,7 @@
  */
 
 import './compile-cache.ts'
-import { Command } from 'commander'
+import { Command, Option } from 'commander'
 import { hideBlockedCommands, configureJsonHelp, hasGlobalJsonFlag } from './factory-core.js'
 import type { OpaqueCommandHandle } from './factory-core.ts'
 import { BUILT_IN_PROFILES, type BuiltInProfile } from './config/profiles.ts'
@@ -65,7 +65,12 @@ function registerGlobalOptions (): void {
     .option('--output-fields <list>', 'comma-separated list of fields to include in output (dot-notation supported)')
     .option('--output-template <string>', 'Mustache-like template for custom text output (e.g. "{{id}}: {{name}}")')
     .option('--json', 'output as JSON')
-    .option('--no-color', 'disable ANSI colors (same as NO_COLOR=1)')
+  // Commander maps `--no-color` to a `color` key defaulting to true, and
+  // optsWithGlobals lets that default overwrite per-command `--color <value>`
+  // flags. Storing it as `noColor` keeps those local flags intact.
+  const noColor = new Option('--no-color', 'disable ANSI colors (same as NO_COLOR=1)')
+  noColor.negate = false
+  program.addOption(noColor)
 }
 
 function registerConfigHook (): void {

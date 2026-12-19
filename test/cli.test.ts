@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { Command } from 'commander'
+import { Command, Option } from 'commander'
 
 const _require = createRequire(import.meta.url)
 const _pkg = _require(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json')) as { version: string }
@@ -31,7 +31,10 @@ function makeProgram(): InstanceType<typeof Command> {
   prog.option('--config-file <path>', 'path to a config file (default: ~/.elasticrc.yml)')
   prog.option('--use-context <name>', 'override the active context from the config file')
   prog.option('--json', 'output as JSON')
-  prog.option('--no-color', 'disable ANSI colors (same as NO_COLOR=1)')
+  // Mirrors cli.ts: stored as `noColor`, so per-command `--color <value>` flags survive optsWithGlobals.
+  const noColor = new Option('--no-color', 'disable ANSI colors (same as NO_COLOR=1)')
+  noColor.negate = false
+  prog.addOption(noColor)
   return prog
 }
 
@@ -705,6 +708,35 @@ describe('elastic CLI -- --help --json', () => {
       const { code, stdout } = await runCli(['--no-color', '--help'], { cwd: dir, env: { HOME: dir } })
       assert.equal(code, 0, `expected exit code 0, got ${code}`)
       assert.match(stdout, /--no-color/, 'expected --no-color in help output')
+    } finally {
+      await rm(dir, { recursive: true })
+    }
+  })
+
+  it('global --no-color does not clobber a per-command --color value', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'elastic-cli-kb-color-'))
+    try {
+      await writeFile(join(dir, '.elasticrc.yml'), [
+        'current_context: local',
+        'contexts:',
+        '  local:',
+        '    kibana:',
+        '      url: http://localhost:5601',
+        '      auth: { api_key: k }',
+      ].join('\n'))
+      const env = { HOME: dir, USERPROFILE: dir, XDG_CONFIG_HOME: dir, ELASTIC_CLI_CONFIG_FILE: '' }
+      const withColor = await runCli(
+        ['stack', 'kb', 'tags', 'post-tags', '--name', 't', '--description', 'd', '--color', '#772299', '--dry-run'],
+        { cwd: dir, env },
+      )
+      assert.equal(withColor.code, 0, `expected exit code 0, got ${withColor.code}: ${withColor.stderr}`)
+      assert.match(withColor.stdout, /dry run: inputs valid/)
+      const withoutColor = await runCli(
+        ['stack', 'kb', 'tags', 'post-tags', '--name', 't', '--description', 'd', '--dry-run'],
+        { cwd: dir, env },
+      )
+      assert.equal(withoutColor.code, 0, `expected exit code 0, got ${withoutColor.code}: ${withoutColor.stderr}`)
+      assert.match(withoutColor.stdout, /dry run: inputs valid/)
     } finally {
       await rm(dir, { recursive: true })
     }
