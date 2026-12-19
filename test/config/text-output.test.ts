@@ -119,6 +119,21 @@ describe('config commands text output', () => {
     assert.equal(await runText(['current-context', 'get', '--config-file', own]), 'metrics\n')
   })
 
+  it('context list prints warnings below the context rows in text mode', async () => {
+    const own = join(dir, 'invalid-description.yml')
+    await writeFile(own, [
+      'current_context: archive',
+      'contexts:',
+      '  archive:',
+      '    description: 2024',
+      '    elasticsearch: { url: "http://localhost:9200" }',
+      '',
+    ].join('\n'))
+    const { stdout, stderr } = await runCapture(['context', 'list', '--config-file', own])
+    assert.equal(stdout, '* archive\nWarning: description for context "archive" must be a string. Quote it in the config file or remove it.\n')
+    assert.equal(stderr, '')
+  })
+
   it('current-context set prints a switch confirmation', async () => {
     const out = await runText(['current-context', 'set', 'staging', '--config-file', cfg])
     assert.match(out, /^Switched to context 'staging'\.\n/)

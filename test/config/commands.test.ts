@@ -180,7 +180,7 @@ describe('elastic config (integration)', () => {
     assert.deepEqual(out.contexts, [{ name: 'local', current: true }])
   })
 
-  it('context list warns about non-string descriptions and omits them from JSON', async () => {
+  it('context list reports non-string descriptions as JSON warnings', async () => {
     const own = join(dir, 'invalid-descriptions.yml')
     await writeFile(own, [
       'current_context: local',
@@ -207,11 +207,12 @@ describe('elastic config (integration)', () => {
         { name: 'archive', current: false },
         { name: 'named', current: false, description: '2024' },
       ],
+      warnings: [
+        'description for context "local" must be a string. Quote it in the config file or remove it.',
+        'description for context "archive" must be a string. Quote it in the config file or remove it.',
+      ],
     })
-    assert.deepEqual(result.stderr.trimEnd().split('\n'), [
-      'Warning: description for context "local" must be a string. Quote it in the config file or remove it.',
-      'Warning: description for context "archive" must be a string. Quote it in the config file or remove it.',
-    ])
+    assert.equal(result.stderr, '')
   })
 
   it('adds, edits, lists, and clears a context description', async () => {

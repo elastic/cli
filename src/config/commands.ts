@@ -242,18 +242,21 @@ interface CommandSummary {
 async function handleContextList (options: Record<string, string | number | boolean>): Promise<JsonValue> {
   const path = await configPathFromOptions(options)
   const config = await readRawConfig(path)
+  const warnings: string[] = []
+  const contexts = Object.entries(config.contexts).map(([name, context]) => {
+    const entry = { name, current: name === config.current_context }
+    const description = context?.description
+    if (typeof description === 'string') return { ...entry, description }
+    if (description !== undefined) {
+      warnings.push(`description for context ${JSON.stringify(name)} must be a string. Quote it in the config file or remove it.`)
+    }
+    return entry
+  })
   return {
     configFile: path,
     current: config.current_context,
-    contexts: Object.entries(config.contexts).map(([name, context]) => {
-      const entry = { name, current: name === config.current_context }
-      const description = context?.description
-      if (typeof description === 'string') return { ...entry, description }
-      if (description !== undefined) {
-        process.stderr.write(`Warning: description for context ${JSON.stringify(name)} must be a string. Quote it in the config file or remove it.\n`)
-      }
-      return entry
-    }),
+    contexts,
+    ...(warnings.length > 0 && { warnings }),
   }
 }
 
@@ -651,11 +654,12 @@ function buildContextGroup (): OpaqueCommandHandle {
       const r = result as { contexts: Array<{ name: string; current: boolean; description?: string }> }
       if (r.contexts.length === 0) return 'No contexts configured.\n'
       const width = r.contexts.reduce((max, { name }) => Math.max(max, name.length), 0) + 2
-      return r.contexts.map(({ name, current, description }) => {
+      const rows = r.contexts.map(({ name, current, description }) => {
         const marker = current ? '* ' : '  '
         const detail = description?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim()
         return detail ? `${marker}${name.padEnd(width)}${detail}` : `${marker}${name}`
-      }).join('\n') + '\n'
+      }).join('\n')
+      return appendWarnings(rows + '\n', result)
     },
   })
 
