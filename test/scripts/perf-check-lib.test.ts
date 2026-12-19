@@ -5,7 +5,7 @@
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { isNoisy, isRegression, relNoise } from '../../scripts/perf-check-lib.mjs'
+import { isNoisy, isRegression, parseHyperfineResults, relNoise } from '../../scripts/perf-check-lib.mjs'
 
 const GATE = { regressionPct: 0.15, confidenceK: 2 }
 
@@ -66,5 +66,30 @@ describe('isRegression', () => {
     const base = { mean: 100, stddev: 0 }
     assert.equal(isRegression({ mean: 120, stddev: 120 * 0.02 }, base, GATE), true)
     assert.equal(isRegression({ mean: 120, stddev: 120 * 0.03 }, base, GATE), false)
+  })
+})
+
+describe('parseHyperfineResults', () => {
+  it('reads top-level mean/stddev from hyperfine 1.x', () => {
+    const doc = { results: [{ command: 'pr', mean: 0.1, stddev: 0.01, times: [] }] }
+    assert.deepEqual(parseHyperfineResults('hyperfine 1.18.0', doc), [{ command: 'pr', mean: 0.1, stddev: 0.01 }])
+  })
+
+  it('reads summary.time_wall_clock from hyperfine 2.x', () => {
+    const doc = { results: [{ command: 'pr', measurements: [], summary: { time_wall_clock: { mean: 0.2, stddev: 0.02, median: 0.2 } } }] }
+    assert.deepEqual(parseHyperfineResults('hyperfine 2.0.0', doc), [{ command: 'pr', mean: 0.2, stddev: 0.02 }])
+  })
+
+  it('throws on an unsupported major version', () => {
+    assert.throws(() => parseHyperfineResults('hyperfine 3.0.0', { results: [] }), /unsupported hyperfine version/)
+  })
+
+  it('throws when the version output is unrecognized', () => {
+    assert.throws(() => parseHyperfineResults('garbage', { results: [] }), /unsupported hyperfine version/)
+  })
+
+  it('throws when a result lacks a numeric mean for its version', () => {
+    const doc = { results: [{ command: 'pr', measurements: [], summary: {} }] }
+    assert.throws(() => parseHyperfineResults('hyperfine 1.18.0', doc), /no numeric mean/)
   })
 })

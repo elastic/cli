@@ -340,10 +340,13 @@ function buildCommandParams (cmd: OpaqueCommandHandle): CliParameter[] {
  * An explicit requiresAuth on the command's intent takes precedence over the namespace default.
  */
 function mergeIntent (commandIntent: CommandIntent | undefined, requiresAuth: boolean): CommandIntent {
-  if (commandIntent?.requiresAuth !== undefined) {
-    return commandIntent
+  const intent = { ...(commandIntent ?? {}) }
+  // warning is CLI-only stderr text. The schema Intent object rejects unknown fields.
+  delete intent.warning
+  if (intent.requiresAuth !== undefined) {
+    return intent
   }
-  return { ...(commandIntent ?? {}), requiresAuth }
+  return { ...intent, requiresAuth }
 }
 
 // ---------------------------------------------------------------------------

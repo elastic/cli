@@ -15,7 +15,7 @@
  */
 
 import { chmod, mkdir, rename, stat, writeFile, unlink } from 'node:fs/promises'
-import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { userInfo } from 'node:os'
 import { dirname, extname, join } from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -35,10 +35,6 @@ export interface RawConfig {
 
 /** Raw, pre-resolution shape of a single context. */
 export type RawContext = Record<string, unknown>
-
-function execOpts (timeoutMs: number): ExecFileSyncOptionsWithStringEncoding {
-  return { encoding: 'utf-8', timeout: timeoutMs, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
-}
 
 // ---------------------------------------------------------------------------
 // Pure helpers
@@ -232,7 +228,7 @@ export async function writeConfig (
           (deps.execFileSync ?? execFileSync)(
             'icacls',
             [path, '/inheritance:r', '/grant:r', `${userInfo().username}:F`],
-            execOpts(5_000)
+            { encoding: 'utf-8', timeout: 5_000, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }
           )
           permsEnforced = true
         } catch (err) {

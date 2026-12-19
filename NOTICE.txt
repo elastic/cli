@@ -619,7 +619,7 @@ License: UNLICENSED
 
 
 ------------------------------------------------------------------------
-@elastic/schemas@0.14.0
+@elastic/schemas@0.17.1
 License: Apache-2.0
 Repository: https://github.com/elastic/schemas-js
 Publisher: Elastic Client Library Maintainers
@@ -1062,7 +1062,7 @@ SOFTWARE.
 
 
 ------------------------------------------------------------------------
-fast-uri@4.2.3
+fast-uri@4.2.4
 License: BSD-3-Clause
 Repository: https://github.com/fastify/fast-uri
 Publisher: Vincent Le Goff <vince.legoff@gmail.com> (https://github.com/zekth)
@@ -1173,7 +1173,7 @@ SOFTWARE.
 
 
 ------------------------------------------------------------------------
-marked@18.2.1
+marked@18.4.0
 License: MIT
 Repository: https://github.com/markedjs/marked
 Publisher: Christopher Jeffrey

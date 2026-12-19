@@ -187,6 +187,27 @@ function coerceToArray (raw: string): unknown[] {
   }
 }
 
+/** String query params that also accept a list, e.g. Kibana cases `tags`: `anyOf: [string, string[]]`. */
+function isValueOrListQueryArg (arg: SchemaArgDefinition): boolean {
+  return arg.type === 'string' && arg.acceptsArrayForm === true && arg.foundIn === 'query'
+}
+
+/**
+ * Accumulates value-or-list query flags into a JSON array string. A JSON array of strings adds its
+ * items; any other value is added as one raw string (`2024`, `a,b` and `{}` stay text).
+ */
+function queryListAccumulator (cmd: Command, attrName: string): (value: string, previous: string | undefined) => string {
+  return (value: string, previous: string | undefined): string => {
+    let items = [value]
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) items = parsed
+    } catch { /* not JSON; keep the raw value */ }
+    const seen: string[] = previous != null && cmd.getOptionValueSource(attrName) === 'cli' ? JSON.parse(previous) : []
+    return JSON.stringify([...seen, ...items])
+  }
+}
+
 /**
  * Accumulates repeated array-typed flags into a JSON array string.
  * First occurrence wraps a scalar (`abc` → `["abc"]`); later ones append.
@@ -461,6 +482,7 @@ interface MergedInput {
 function mergeFlagsIntoInput (
   cmd: Command, jsonInput: unknown, schemaArgs: SchemaArgDefinition[], allRaw: OptionValues,
   positionalArg?: CommandConfig['positionalArg'],
+  repeatableQueryLists = false,
 ): MergedInput {
   let inputValue = jsonInput
   const rawBodyValues: Record<string, RawJsonValue> = {}
@@ -476,6 +498,9 @@ function mergeFlagsIntoInput (
     // boolean coercion: --flag (no value) -> true, --flag false -> false
     if (arg.type === 'boolean') {
       cliInput[arg.schemaKey] = raw !== 'false'
+    } else if (repeatableQueryLists && isValueOrListQueryArg(arg)) {
+      const items = JSON.parse(raw as string) as string[]
+      cliInput[arg.schemaKey] = items.length === 1 ? items[0] : items
     } else if (arg.type === 'array') {
       try {
         const parsed = JSON.parse(raw as string)
@@ -595,9 +620,25 @@ function enforceCommandPolicy (cmd: Command, policy: CommandPolicy | undefined, 
   }
 }
 
+/**
+ * Closes the input root (`additionalProperties: false`) unless the schema sets it already.
+ * Only the root is closed; nested values keep their existing validation. Properties that
+ * availability filtering removed from `schema` are re-added as `{}` because the ES builder
+ * still sends them, so they must stay accepted rather than become "unknown".
+ */
+function closeInputRoot (schema: Record<string, unknown>, fullInput: Record<string, unknown> | undefined): Record<string, unknown> {
+  if (schema['additionalProperties'] !== undefined) return schema
+  const props = { ...(schema['properties'] as Record<string, unknown> | undefined) }
+  for (const key of Object.keys((fullInput?.['properties'] as Record<string, unknown> | undefined) ?? {})) {
+    if (!(key in props)) props[key] = {}
+  }
+  return { ...schema, properties: props, additionalProperties: false }
+}
+
 /** Validates merged input with AJV and returns it with schema defaults applied; fails the invocation on errors. */
 async function validateAgainstSchema (
   cmd: Command, schema: Record<string, unknown>, schemaArgs: SchemaArgDefinition[], merged: MergedInput, jsonFormat: unknown,
+  config: CommandConfig,
 ): Promise<unknown> {
   const { validateWithJsonSchema, formatValidationErrors } = await import('./lib/ajv-validate.js')
 
@@ -622,6 +663,8 @@ async function validateAgainstSchema (
     }
     validationSchema = { ...schema, properties: props }
   }
+
+  if (config.rejectUnknownKeys === true) validationSchema = closeInputRoot(validationSchema, config.input)
 
   // validateWithJsonSchema reads null as "no input" (an empty config file parses to null), so a JSON null
   // would pass a schema whose fields are all optional and silently drop the positional.
@@ -658,12 +701,13 @@ function writeDryRun (allRaw: OptionValues): void {
 }
 
 /** Prompts for confirmation of a destructive command run without `--yes`; fails the invocation unless confirmed. */
-async function confirmDestructive (cmd: Command, jsonFormat: unknown): Promise<void> {
+async function confirmDestructive (cmd: Command, jsonFormat: unknown, warning?: string): Promise<void> {
   const tty = isTTYFn()
   if (!tty || !(await promptConfirm())) {
+    const base = tty ? 'Aborted.' : 'Pass --yes to confirm this destructive action.'
     emitError(cmd, jsonFormat, {
       code: 'confirmation_required',
-      message: tty ? 'Aborted.' : 'Pass --yes to confirm this destructive action.',
+      message: warning != null ? `${base} ${warning}` : base,
     })
     throw Object.assign(new Error('confirmation_required'), { exitCode: 1 })
   }
@@ -850,6 +894,9 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       } else if (arg.type === 'enum') {
         const attrName = camelCase(arg.cliFlag)
         cmd.option(`--${arg.cliFlag} <value>`, desc, singleValueGuard<string>(cmd, attrName, `--${arg.cliFlag}`))
+      } else if (config.repeatableQueryLists === true && isValueOrListQueryArg(arg)) {
+        const attrName = camelCase(arg.cliFlag)
+        cmd.option(`--${arg.cliFlag} <string>`, desc, queryListAccumulator(cmd, attrName))
       } else {
         // string: accumulate repeated values with comma separation
         const attrName = camelCase(arg.cliFlag)
@@ -881,7 +928,11 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     cmd.option('--yes', 'confirm destructive action without prompting')
   }
 
-  configureHelpWithSchema(cmd, isJsonSchemaInput(effectiveInput) ? effectiveInput : undefined, config.target)
+  // Agents read `--help --json` to learn valid input, so it must show the closed root too.
+  const helpSchema = !isJsonSchemaInput(effectiveInput) ? undefined
+    : config.rejectUnknownKeys === true ? closeInputRoot(effectiveInput, config.input)
+      : effectiveInput
+  configureHelpWithSchema(cmd, helpSchema, config.target)
 
   Object.defineProperty(cmd, '_commandConfig', {
     value: { config, schemaArgs },
@@ -894,7 +945,7 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     const jsonFormat = allRaw.json
     const options = collectOptions(optDefs, allRaw)
     const merged = isJsonSchemaInput(config.input)
-      ? mergeFlagsIntoInput(cmd, readInput(cmd, config), schemaArgs, allRaw, config.positionalArg)
+      ? mergeFlagsIntoInput(cmd, readInput(cmd, config), schemaArgs, allRaw, config.positionalArg, config.repeatableQueryLists === true)
       : undefined
 
     const positionalValue = config.positionalArg != null
@@ -916,7 +967,7 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
       // hatch): neutralizes false rejections when the shipped schema is stricter than the
       // target server (e.g. a new enum value or tightened type on a top-level scalar param).
       const input = allRaw['validate'] !== false
-        ? await validateAgainstSchema(cmd, effectiveInput, schemaArgs, merged, jsonFormat)
+        ? await validateAgainstSchema(cmd, effectiveInput, schemaArgs, merged, jsonFormat, config)
         : merged.input
       parsed.input = input as Record<string, unknown>
       if (Object.keys(merged.rawBodyValues).length > 0) {
@@ -925,9 +976,14 @@ export function defineCommand (config: CommandConfig): OpaqueCommandHandle {
     }
 
     if (allRaw['dryRun'] === true) return writeDryRun(allRaw)
+    const warning = config.intent?.warning
+    const tty = isTTYFn()
+    // --json errors are one JSON object on stderr. A plain warning line in front of that
+    // breaks callers that parse the whole stream.
+    if (warning != null && (jsonFormat !== true || tty)) process.stderr.write(`${warning}\n`)
     // await only when a prompt is possible so callers of the synchronous parse() still reach the handler in the same tick
     if ((config.intent?.destructive === true || config.intent?.requiresConfirmation === true) && allRaw['yes'] !== true) {
-      await confirmDestructive(cmd, jsonFormat)
+      await confirmDestructive(cmd, jsonFormat, jsonFormat === true ? warning : undefined)
     }
     const handlerResult = await config.handler(parsed)
     await renderResult(cmd, config, handlerResult, parsed, allRaw)

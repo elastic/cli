@@ -9,6 +9,7 @@ import { buildKibanaRequestParams } from '../../src/kb/request-builder.ts'
 import type { KbApiDefinition } from '../../src/kb/types.ts'
 import type { ParsedResult } from '../../src/factory.ts'
 import { extractSchemaArgs } from '../../src/lib/json-schema-args.ts'
+import { kbNamespaceFile } from '../helpers/kb-manifest.ts'
 
 function build (def: KbApiDefinition, p: ParsedResult) {
   return buildKibanaRequestParams(def, p, extractSchemaArgs(def.input))
@@ -34,6 +35,46 @@ describe('buildKibanaRequestParams', () => {
     assert.equal(result.multipartFields, undefined)
   })
 
+  describe('x-found-in space', () => {
+    const def: KbApiDefinition = {
+      name: 'get-rule',
+      namespace: 'alerting',
+      description: 'Get a rule',
+      method: 'GET',
+      path: '/api/alerting/rule/{id}',
+      input: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', 'x-found-in': 'path' },
+          space_id: { type: 'string', 'x-found-in': 'space' },
+        },
+        required: ['id'],
+      },
+    }
+
+    it('prefixes the path with /s/<space_id> and keeps it out of query and body', () => {
+      const result = build(def, parsed({ id: 'r1', space_id: 'marketing' }))
+      assert.equal(result.path, '/s/marketing/api/alerting/rule/r1')
+      assert.equal(result.querystring, undefined)
+      assert.equal(result.body, undefined)
+    })
+
+    it('leaves the path unprefixed when space_id is absent', () => {
+      assert.equal(build(def, parsed({ id: 'r1' })).path, '/api/alerting/rule/r1')
+    })
+
+    it('accepts lowercase letters, digits, "_" and "-"', () => {
+      assert.equal(build(def, parsed({ id: 'r1', space_id: 'a-b_9' })).path, '/s/a-b_9/api/alerting/rule/r1')
+    })
+
+    // Kibana only routes /s/<id> when the ID matches /^[a-z0-9_-]+$/.
+    for (const bad of ['', '.', '..', 'a/b?#', 'Marketing', '\ud800', null, 1]) {
+      it(`rejects space_id ${JSON.stringify(bad)}`, () => {
+        assert.throws(() => build(def, parsed({ id: 'r1', space_id: bad })), { code: 'input_error' })
+      })
+    }
+  })
+
   it('sends a body field named "file" as JSON for a non-multipart endpoint', () => {
     // Constructed: no real non-multipart definition has a body field named `file`,
     // so this guards against reintroducing a value-based multipart heuristic.
@@ -57,7 +98,7 @@ describe('buildKibanaRequestParams', () => {
 
   it('sends every body field as multipart for a real multipart definition', async () => {
     const { loadKbApisInFile } = await import('../../src/kb/apis.ts')
-    const defs = await loadKbApisInFile('post_saved_objects_resolve_import_errors')
+    const defs = await loadKbApisInFile(kbNamespaceFile('saved-objects', 'post-saved-objects-resolve-import-errors'))
     const def = defs.find((d) => d.name === 'post-saved-objects-resolve-import-errors')
     assert.ok(def != null, 'expected post-saved-objects-resolve-import-errors to exist')
     const result = build(def, parsed({
@@ -72,7 +113,7 @@ describe('buildKibanaRequestParams', () => {
 
   it('sends streams content import as multipart not JSON', async () => {
     const { loadKbApisInFile } = await import('../../src/kb/apis.ts')
-    const defs = await loadKbApisInFile('post_streams_name_content_import')
+    const defs = await loadKbApisInFile(kbNamespaceFile('streams', 'post-streams-name-content-import'))
     const def = defs.find((d) => d.name === 'post-streams-name-content-import')
     assert.ok(def != null, 'expected post-streams-name-content-import to exist')
     const result = build(def, parsed({
@@ -307,6 +348,28 @@ describe('buildKibanaRequestParams query arrays', () => {
   it('JSON-encodes adversarial query array elements', () => {
     const result = build(defWithQueryArray(), parsed({ agentsIds: ['../', '?#', ''] }))
     assert.deepEqual(result.querystring, { agentsIds: JSON.stringify(['../', '?#', '']) })
+  })
+
+  it('keeps a query array as an array when the schema also accepts a single value', () => {
+    const def: KbApiDefinition = {
+      name: 'find-cases',
+      namespace: 'cases',
+      description: 'Search cases',
+      method: 'GET',
+      path: '/api/cases/_find',
+      input: {
+        type: 'object',
+        properties: {
+          tags: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], 'x-found-in': 'query' },
+        },
+      },
+    }
+    assert.deepEqual(build(def, parsed({ tags: ['a', 'b'] })).querystring, { tags: ['a', 'b'] })
+    assert.deepEqual(build(def, parsed({ tags: 'a' })).querystring, { tags: 'a' })
+    // A string (e.g. from --input-file) is one value, commas and brackets included
+    assert.deepEqual(build(def, parsed({ tags: 'ops,prod' })).querystring, { tags: 'ops,prod' })
+    assert.deepEqual(build(def, parsed({ tags: ',' })).querystring, { tags: ',' })
+    assert.deepEqual(build(def, parsed({ tags: '["a","b"]' })).querystring, { tags: '["a","b"]' })
   })
 
   it('still stringifies scalar query values', () => {

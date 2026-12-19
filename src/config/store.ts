@@ -13,9 +13,16 @@
  * The store is written once per CLI invocation, before any action handler runs.
  */
 
-import type { ResolvedConfig } from './types.ts'
+import type { ResolvedConfig, VersionedServiceBlock } from './types.ts'
+
+/** Active-context version hints read before command registration; absent keys mean no hint. */
+export interface VersionHints {
+  elasticsearch?: VersionedServiceBlock['version']
+  kibana?: VersionedServiceBlock['version']
+}
 
 let _config: ResolvedConfig | undefined
+let _versionHints: VersionHints | undefined
 
 /**
  * Stores the resolved configuration for the current CLI invocation.
@@ -34,7 +41,18 @@ export function getResolvedConfig (): ResolvedConfig | undefined {
   return _config
 }
 
+/** Stores the version hints `cli.ts` reads before command registration. */
+export function setVersionHints (hints: VersionHints): void {
+  _versionHints = hints
+}
+
+/** Returns the version hints, or `undefined` if the early config load did not run. */
+export function getVersionHints (): VersionHints | undefined {
+  return _versionHints
+}
+
 /** Resets the store to its initial state. Intended for test cleanup only. */
 export function _testResetConfig(): void {
   _config = undefined
+  _versionHints = undefined
 }

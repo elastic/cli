@@ -5,7 +5,7 @@
 
 import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { setResolvedConfig, getResolvedConfig, _testResetConfig } from '../../src/config/store.ts'
+import { setResolvedConfig, getResolvedConfig, setVersionHints, getVersionHints, _testResetConfig } from '../../src/config/store.ts'
 import type { ResolvedConfig } from '../../src/config/types.ts'
 
 // The store is a module-level singleton. Under `bun test` all files share one
@@ -32,5 +32,16 @@ describe('store', () => {
     assert.deepEqual(getResolvedConfig(), second)
     _testResetConfig()
     assert.equal(getResolvedConfig(), undefined)
+  })
+})
+
+describe('version hints', () => {
+  it('are stored separately from the resolved config', () => {
+    assert.equal(getVersionHints(), undefined)
+    setVersionHints({ elasticsearch: '9.1', kibana: '9.2' })
+    assert.deepEqual(getVersionHints(), { elasticsearch: '9.1', kibana: '9.2' })
+    assert.equal(getResolvedConfig(), undefined)
+    _testResetConfig()
+    assert.equal(getVersionHints(), undefined)
   })
 })

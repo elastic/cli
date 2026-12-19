@@ -2107,6 +2107,51 @@ describe('defineCommand', () => {
       }
     })
 
+    describe('value-or-list query flags', () => {
+      const schema = jsonSchema({
+        tags: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }], 'x-found-in': 'query' },
+      })
+      async function captureTags (argv: string[], repeatableQueryLists?: boolean): Promise<unknown> {
+        let captured: unknown
+        const cmd = defineCommand({
+          name: 'find-cases',
+          description: 'Find',
+          input: schema,
+          ...(repeatableQueryLists !== undefined ? { repeatableQueryLists } : {}),
+          handler: (parsed) => { captured = (parsed.input as Record<string, unknown>).tags; return {} },
+        })
+        await invokeAsync(cmd, argv)
+        return captured
+      }
+
+      it('with repeatableQueryLists, turns repeated flags and JSON string arrays into a list', async () => {
+        const cases: Array<[string[], unknown]> = [
+          [['--tags', 'a'], 'a'],
+          [['--tags', '2024'], '2024'],
+          [['--tags', 'true'], 'true'],
+          [['--tags', 'null'], 'null'],
+          [['--tags', 'a,b'], 'a,b'],
+          [['--tags', '{"a":1}'], '{"a":1}'],
+          [['--tags', '"quoted"'], '"quoted"'],
+          [['--tags', '[1,2]'], '[1,2]'],
+          [['--tags', '["a"]'], 'a'],
+          [['--tags', '["a","b"]'], ['a', 'b']],
+          [['--tags', '["a,b"]'], 'a,b'],
+          [['--tags', '["a,b","c"]'], ['a,b', 'c']],
+          [['--tags', 'a', '--tags', 'b'], ['a', 'b']],
+          [['--tags', '["a","b"]', '--tags', 'c'], ['a', 'b', 'c']],
+        ]
+        for (const [argv, expected] of cases) {
+          assert.deepEqual(await captureTags(argv, true), expected, argv.join(' '))
+        }
+      })
+
+      it('without repeatableQueryLists, keeps today\'s comma-joined string', async () => {
+        assert.equal(await captureTags(['--tags', 'a', '--tags', 'b']), 'a,b')
+        assert.equal(await captureTags(['--tags', '["a","b"]']), '["a","b"]')
+      })
+    })
+
     it('wraps a scalar for oneOf(array, null) body flags', async () => {
       const schema = jsonSchema({
         ids: {
@@ -4084,6 +4129,171 @@ describe('defineCommand schema input - passthrough validation', () => {
       restore()
     }
   })
+
+  describe('rejectUnknownKeys (#801)', () => {
+    it('rejects an unknown top-level key from --input-file and names it', async () => {
+      const schema = jsonSchema({ index: { type: 'string', description: 'Index' } })
+      const filePath = join(tmpDir, 'reject-unknown.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'foo', aggs: { a: {} } }))
+      let called = false
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: () => { called = true; return {} },
+      })
+      const { Command } = await import('commander')
+      const prog = new Command('elastic')
+      prog.option('--json', 'output as JSON')
+      prog.addCommand(cmd)
+      prog.exitOverride()
+      cmd.exitOverride()
+      let thrown: unknown
+      const { stderr } = await captureStreams(async () => {
+        try {
+          await prog.parseAsync(['--json', cmd.name(), '--input-file', filePath], { from: 'user' })
+        } catch (e) {
+          thrown = e
+        }
+      })
+      const parsed = JSON.parse(stderr) as {
+        error: { code: string, issues: Array<{ code: string, path: Array<string | number>, message: string }> }
+      }
+      assert.equal(parsed.error.code, 'input_validation_failed')
+      assert.equal((thrown as { exitCode?: number } | undefined)?.exitCode, 1, 'must fail with exit code 1')
+      assert.equal(called, false, 'handler must not run on invalid input')
+      assert.equal(parsed.error.issues.length, 1)
+      const [issue] = parsed.error.issues
+      assert.equal(issue!.code, 'additionalProperties')
+      assert.match(issue!.message, /'aggs'/)
+    })
+
+    it('rejects an unknown top-level key from stdin', async () => {
+      const schema = jsonSchema({ index: { type: 'string', description: 'Index' } })
+      const restore = _testSetStdinReader(() => JSON.stringify({ index: 'foo', qeury: {} }))
+      Object.defineProperty(process.stdin, 'isTTY', { value: undefined, configurable: true, writable: true })
+      try {
+        const cmd = defineCommand({
+          name: 'search',
+          description: 'Search',
+          input: schema,
+          rejectUnknownKeys: true,
+          handler: () => ({}),
+        })
+        const err = await captureErrAsync(cmd, [])
+        assert.match(err, /input validation failed/)
+        assert.match(err, /'qeury'/)
+      } finally {
+        restore()
+      }
+    })
+
+    it('accepts input whose top-level keys are all declared', async () => {
+      const schema = jsonSchema({
+        index: { type: 'string', description: 'Index' },
+        query: { type: 'object', description: 'Query DSL' },
+      })
+      const filePath = join(tmpDir, 'reject-unknown-ok.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'foo', query: { term: { a: 'b' } } }))
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      await invokeAsync(cmd, ['--input-file', filePath])
+      assert.deepEqual(captured, { index: 'foo', query: { term: { a: 'b' } } })
+    })
+
+    it('does not check keys nested inside a declared field', async () => {
+      const schema = jsonSchema({ query: { type: 'object', description: 'Query DSL' } })
+      const filePath = join(tmpDir, 'reject-unknown-nested.json')
+      writeFileSync(filePath, JSON.stringify({ query: { anything: { goes: 1 } } }))
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      await invokeAsync(cmd, ['--input-file', filePath])
+      assert.deepEqual(captured, { query: { anything: { goes: 1 } } })
+    })
+
+    it('accepts a key hidden by the availability target, still rejects unknown keys', async () => {
+      // The ES builder sends every schema property, so a version-gated key must not become "unknown".
+      const input = {
+        type: 'object',
+        properties: {
+          query: { type: 'string', 'x-availability': { stack: { since: '7.0.0' } } },
+          time_zone: { type: 'string', 'x-availability': { stack: { since: '9.4.0' } } },
+        },
+      }
+      const target = [9, 2] as import('../src/lib/availability.ts').AvailabilityTarget
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'query',
+        description: 'Query',
+        input,
+        target,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      const okPath = join(tmpDir, 'reject-unknown-gated.json')
+      writeFileSync(okPath, JSON.stringify({ query: 'FROM i', time_zone: 'UTC' }))
+      await invokeAsync(cmd, ['--input-file', okPath])
+      assert.deepEqual(captured, { query: 'FROM i', time_zone: 'UTC' })
+
+      const badCmd = defineCommand({
+        name: 'query',
+        description: 'Query',
+        input,
+        target,
+        rejectUnknownKeys: true,
+        handler: () => ({}),
+      })
+      const badPath = join(tmpDir, 'reject-unknown-gated-bad.json')
+      writeFileSync(badPath, JSON.stringify({ query: 'FROM i', tz: 'UTC' }))
+      const err = await captureErrAsync(badCmd, ['--input-file', badPath])
+      assert.match(err, /'tz'/)
+    })
+
+    it('leaves a schema with its own additionalProperties untouched', async () => {
+      const schema = { ...jsonSchema({ index: { type: 'string', description: 'Index' } }), additionalProperties: true }
+      const filePath = join(tmpDir, 'reject-unknown-open.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'foo', extra: 1 }))
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      await invokeAsync(cmd, ['--input-file', filePath])
+      assert.deepEqual(captured, { index: 'foo', extra: 1 })
+    })
+
+    it('--no-validate skips the check', async () => {
+      const schema = jsonSchema({ index: { type: 'string', description: 'Index' } })
+      const filePath = join(tmpDir, 'reject-unknown-novalidate.json')
+      writeFileSync(filePath, JSON.stringify({ index: 'foo', bogus: 1 }))
+      let captured: unknown
+      const cmd = defineCommand({
+        name: 'search',
+        description: 'Search',
+        input: schema,
+        rejectUnknownKeys: true,
+        handler: (parsed) => { captured = parsed.input; return {} },
+      })
+      await invokeAsync(cmd, ['--input-file', filePath, '--no-validate'])
+      assert.equal((captured as Record<string, unknown>).bogus, 1)
+    })
+  })
 })
 describe('defineCommand schema input - JSON + CLI merge', () => {
   let tmpDir: string
@@ -4312,6 +4522,41 @@ describe('JSON schema in help output', () => {
       })
       const { parsed } = await captureJsonHelp(cmd)
       assert.ok(parsed !== null, 'output was not valid JSON')
+    })
+
+    it('emits additionalProperties: false only when rejectUnknownKeys is set (#801)', async () => {
+      const make = (reject: boolean): OpaqueCommandHandle => defineCommand({
+        name: 'search',
+        description: 'Search an index',
+        input: jsonSchema({ index: { type: 'string' } }, ['index']),
+        ...(reject ? { rejectUnknownKeys: true } : {}),
+        handler: () => ({}),
+      })
+      const closed = (await captureJsonHelp(make(true))).parsed as Record<string, unknown>
+      assert.equal(closed['additionalProperties'], false)
+      const open = (await captureJsonHelp(make(false))).parsed as Record<string, unknown>
+      assert.equal(open['additionalProperties'], undefined)
+    })
+
+    it('closed help root still lists keys hidden by the availability target (#801)', async () => {
+      // Validation accepts hidden keys, so help must not claim they are forbidden.
+      const cmd = defineCommand({
+        name: 'query',
+        description: 'Query',
+        input: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            time_zone: { type: 'string', 'x-availability': { stack: { since: '9.4.0' } } },
+          },
+        },
+        target: [9, 2] as import('../src/lib/availability.ts').AvailabilityTarget,
+        rejectUnknownKeys: true,
+        handler: () => ({}),
+      })
+      const schema = (await captureJsonHelp(cmd)).parsed as Record<string, unknown>
+      assert.equal(schema['additionalProperties'], false)
+      assert.ok('time_zone' in (schema['properties'] as Record<string, unknown>))
     })
 
     it('JSON output is the raw schema with type and properties at the top level', async () => {

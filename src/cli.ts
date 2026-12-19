@@ -12,7 +12,6 @@ import { BUILT_IN_PROFILES, type BuiltInProfile } from './config/profiles.ts'
 import { NAMESPACES } from './namespaces.ts'
 import type { LoadConfigResult } from './config/loader.ts'
 import type { EarlyHints } from './config/early-scan.ts'
-import type { ResolvedConfig } from './config/types.ts'
 import { emitClaudePluginHint } from './lib/claude-plugin-hint.ts'
 
 // Argv pre-scan (single pass to detect flags, help, and operands)
@@ -28,7 +27,7 @@ for (const arg of argv) {
 }
 
 // x-release-please-start-version
-const VERSION = '0.8.0';
+const VERSION = '0.10.0';
 // x-release-please-end
 
 const program = new Command()
@@ -199,11 +198,8 @@ async function loadEarlyConfig ({ operands, firstArg }: Routing): Promise<LoadCo
         hints = await scanEarlyConfigFile(earlyPath, earlyContext)
       }
       if (hints !== 'unsupported') {
-        const { setResolvedConfig } = await import('./config/store.js')
-        setResolvedConfig({ context: {
-          ...(hints.elasticsearch != null && { elasticsearch: { version: hints.elasticsearch } }),
-          ...(hints.kibana != null && { kibana: { version: hints.kibana } }),
-        } } as ResolvedConfig)
+        const { setVersionHints } = await import('./config/store.js')
+        setVersionHints(hints)
       } else {
         const { loadConfig } = await import('./config/loader.js')
         earlyConfig = await loadConfig({
@@ -216,8 +212,13 @@ async function loadEarlyConfig ({ operands, firstArg }: Routing): Promise<LoadCo
           skipContextResolve: true,
         })
         if (earlyConfig.ok) {
-          const { setResolvedConfig } = await import('./config/store.js')
+          const { setResolvedConfig, setVersionHints } = await import('./config/store.js')
           setResolvedConfig(earlyConfig.value)
+          const { elasticsearch, kibana } = earlyConfig.value.context
+          setVersionHints({
+            ...(elasticsearch?.version != null && { elasticsearch: elasticsearch.version }),
+            ...(kibana?.version != null && { kibana: kibana.version }),
+          })
         }
       }
     }

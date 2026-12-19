@@ -6,12 +6,12 @@
 import { describe, it, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { NAMESPACES } from '../src/namespaces.ts'
-import { setResolvedConfig, _testResetConfig } from '../src/config/store.ts'
+import { setResolvedConfig, setVersionHints, _testResetConfig } from '../src/config/store.ts'
 import type { ResolvedConfig } from '../src/config/types.ts'
 import { getKibanaClient, _testResetKibanaClient } from '../src/lib/kibana-client.ts'
 
 function withKibanaVersion (version: string): void {
-  setResolvedConfig({ context: { kibana: { version } } } as unknown as ResolvedConfig)
+  setVersionHints({ kibana: version })
 }
 
 describe('nightshift namespace', () => {

@@ -1,1 +1,7 @@
 version: 1
+skills:
+  exclude:
+    - build
+    - build-failure
+    - stack-since
+    - test

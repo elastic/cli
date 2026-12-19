@@ -32,6 +32,11 @@ export interface CommandIntent {
   scope?: 'file' | 'directory' | 'global'
   requiresConfirmation?: boolean
   requiresAuth?: boolean
+  /**
+   * Printed on stderr before the command runs.
+   * Omitted for `--dry-run`, and for a non-TTY `--json` error, which includes this text.
+   */
+  warning?: string
 }
 
 /** Definition for a single CLI option (flag). */
@@ -108,10 +113,23 @@ export interface CommandConfig {
   /** Applied to JSON input (stdin or --input-file) before schema validation. */
   inputTransform?: (input: unknown) => unknown
   /**
+   * Reject top-level input keys the `input` schema does not declare, with an
+   * `input_validation_failed` error naming each one. Set by builders whose request
+   * body is rebuilt from schema properties (ES), where an undeclared key would
+   * otherwise be dropped before the request is sent. `--no-validate` skips it.
+   */
+  rejectUnknownKeys?: boolean
+  /**
    * Availability target used to filter properties from the input schema in flags and --help --json.
    * When absent, all properties are shown (today's full-superset behavior).
    */
   target?: AvailabilityTarget
+  /**
+   * Collect string query flags that also accept a list (`anyOf: [string, string[]]`): repeated flags
+   * and JSON arrays of strings become items, any other value stays one raw string.
+   * Without it, repeated flags are comma-joined.
+   */
+  repeatableQueryLists?: boolean
 }
 
 /** Configuration for a command group (namespace). */

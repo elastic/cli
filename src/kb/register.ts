@@ -15,7 +15,7 @@ import type { KbHandlerDeps } from './handler.ts'
 import { formatTextResponse } from '../output.ts'
 import type { AvailabilityTarget } from '../lib/availability.ts'
 import { isAvailable, parseVersionHint } from '../lib/availability.ts'
-import { getResolvedConfig } from '../config/store.ts'
+import { getVersionHints } from '../config/store.ts'
 import { buildStubLeaf } from '../lib/lazy-leaf.ts'
 import { ACCEPT_EXPERIMENTAL_OPTION, warnIfExperimental } from '../lib/experimental.ts'
 import type { ExperimentalNotice } from '../lib/experimental.ts'
@@ -45,6 +45,9 @@ function buildLeafHandle (
     ...(intent != null ? { intent } : {}),
     ...(def.responseType === 'text' ? { formatOutput: formatTextResponse } : {}),
     ...(target !== undefined ? { target } : {}),
+    // The request builder sends only schema-declared keys; reject the rest (e.g. a removed `space_id`).
+    rejectUnknownKeys: true,
+    repeatableQueryLists: true,
   })
 }
 
@@ -157,7 +160,7 @@ function sniffInvokedLeaf (argv: readonly string[], manifest: readonly KbApiMeta
 
 /** Resolves the availability target from the active context's `kibana.version` hint, if any. */
 export function resolveKbTarget (): AvailabilityTarget | undefined {
-  const version = getResolvedConfig()?.context.kibana?.version
+  const version = getVersionHints()?.kibana
   return version != null ? parseVersionHint(version) ?? undefined : undefined
 }
 
@@ -172,7 +175,7 @@ export interface RegisterLazyOptions {
  * namespace file is loaded; everything else stays as lightweight stubs.
  *
  * When `opts.target` is absent, the target is resolved from the active context's
- * `kibana.version` in the resolved config store.
+ * `kibana.version` in the version hints store.
  */
 export async function registerKbCommandsLazy (
   opts: RegisterLazyOptions = {}

@@ -10,7 +10,12 @@
     "elastic kb --help",
     "elastic kb",
     "elastic es indices --help",
-    "elastic es indices update-aliases --help"
+    "elastic es indices update-aliases --help",
+    "elastic es search --index x --dry-run",
+    "elastic kb spaces get-spaces-space --dry-run",
+    "elastic cloud hosted deployments get-deployment --deployment-id x --dry-run",
+    "elastic es search --help --json",
+    "elastic __complete es ind"
   ],
   "baselines_ms": {
     "elastic": 73.3,

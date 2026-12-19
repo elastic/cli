@@ -11,6 +11,7 @@ import { validateCloudApiDefinition, buildCloudJsonSchema } from './types.ts'
 import { loadCloudApis } from './apis.ts'
 import { loadServerlessApis } from './serverless-apis.ts'
 import { loadAutoOpsApis } from './auto-ops-apis.ts'
+import { loadCloudConnectApis } from './cloud-connect-apis.ts'
 
 import { createCloudHandler, isCreateProjectCommand } from './handler.ts'
 import {
@@ -19,6 +20,7 @@ import {
   readCredentialPolicyOptions,
 } from './credentials.ts'
 import type { HandlerResult, ParsedResult } from '../factory.ts'
+import type { CommandIntent } from '../factory-core.ts'
 import { YamlResponse } from '../lib/yaml-response.ts'
 
 /**
@@ -105,7 +107,14 @@ function checkDuplicates (defs: CloudApiDefinition[], namespace: string): void {
   }
 }
 
-function buildFlatLeaf (def: CloudApiDefinition): OpaqueCommandHandle {
+function leafIntent (def: CloudApiDefinition, descriptionOnDelete: boolean): CommandIntent {
+  if (descriptionOnDelete && def.method === 'DELETE' && def.description.length > 0) {
+    return { destructive: def.destructive, warning: def.description }
+  }
+  return { destructive: def.destructive }
+}
+
+function buildFlatLeaf (def: CloudApiDefinition, descriptionOnDelete: boolean): OpaqueCommandHandle {
   const schema = buildCloudJsonSchema(def)
   return defineCommand({
     name: def.name,
@@ -113,7 +122,7 @@ function buildFlatLeaf (def: CloudApiDefinition): OpaqueCommandHandle {
     input: schema,
     readOnly: def.method === 'GET',
     handler: createCloudHandler(def),
-    intent: { destructive: def.destructive },
+    intent: leafIntent(def, descriptionOnDelete),
   })
 }
 
@@ -126,12 +135,13 @@ function buildFlatNamespaceGroups (
   defsByNamespace: Map<string, CloudApiDefinition[]>,
   descriptionPrefix: string,
   renames: ReadonlyMap<string, string> = new Map(),
+  descriptionOnDelete: boolean = false,
 ): OpaqueCommandHandle[] {
   const handles: OpaqueCommandHandle[] = []
   for (const [namespace, defs] of defsByNamespace) {
     const displayName = renames.get(namespace) ?? namespace
     checkDuplicates(defs, displayName)
-    const leaves = defs.map(buildFlatLeaf)
+    const leaves = defs.map((def) => buildFlatLeaf(def, descriptionOnDelete))
     handles.push(
       defineGroup({ name: displayName, description: `${descriptionPrefix} ${displayName} commands` }, ...leaves),
     )
@@ -233,16 +243,22 @@ interface PartitionedDefinitions {
   hosted: CloudApiDefinition[]
   serverless: CloudApiDefinition[]
   monitoring: Map<string, CloudApiDefinition[]>
+  connected: Map<string, CloudApiDefinition[]>
 }
 
-function partitionDefinitions (definitions: CloudApiDefinition[]): PartitionedDefinitions {
+function partitionDefinitions (definitions: CloudApiDefinition[], connectedDefs: Set<CloudApiDefinition>): PartitionedDefinitions {
   const promoted = new Map<string, CloudApiDefinition[]>()
   const hosted: CloudApiDefinition[] = []
   const serverless: CloudApiDefinition[] = []
   const monitoring = new Map<string, CloudApiDefinition[]>()
+  const connected = new Map<string, CloudApiDefinition[]>()
 
   for (const def of definitions) {
-    if (PROMOTED_NAMESPACES.has(def.namespace)) {
+    if (connectedDefs.has(def)) {
+      let group = connected.get(def.namespace)
+      if (group == null) { group = []; connected.set(def.namespace, group) }
+      group.push(def)
+    } else if (PROMOTED_NAMESPACES.has(def.namespace)) {
       let group = promoted.get(def.namespace)
       if (group == null) {
         group = []
@@ -260,7 +276,7 @@ function partitionDefinitions (definitions: CloudApiDefinition[]): PartitionedDe
     }
   }
 
-  return { promoted, hosted, serverless, monitoring }
+  return { promoted, hosted, serverless, monitoring, connected }
 }
 
 /**
@@ -301,24 +317,32 @@ async function wrapWithCredentialPolicy (
  *   deployment-templates, extensions, stack versions, etc.).
  * - **`cloud monitoring <namespace> <command>`** for AutoOps (Elastic Cloud
  *   Monitoring) APIs, e.g. `cloud monitoring insights search-insights`.
+ * - **`cloud connected <namespace> <command>`** for Cloud Connect APIs, e.g.
+ *   `cloud connected clusters list-clusters`.
  * - **`cloud serverless <...>`** for Serverless APIs. Project namespaces are
  *   restructured into `serverless projects <type> <action>` (e.g.
  *   `serverless projects search list`); other namespaces (regions, traffic-filters, …)
  *   remain as flat groups with their codegen command names.
  *
  * @param definitions - flat array of API definitions; defaults to the full built-in
- *   registry (hosted + serverless + AutoOps APIs combined), loaded on demand.
+ *   registry (hosted + serverless + AutoOps + Cloud Connect APIs), loaded on demand.
  * @returns an `OpaqueCommandHandle` for the top-level `cloud` group.
  */
 export async function registerCloudCommands (
   definitions?: CloudApiDefinition[],
 ): Promise<OpaqueCommandHandle> {
-  const allDefs = definitions ?? [...(await loadCloudApis()), ...(await loadServerlessApis()), ...(await loadAutoOpsApis())]
+  const connectedDefs = definitions == null ? await loadCloudConnectApis() : []
+  const allDefs = definitions ?? [
+    ...(await loadCloudApis()),
+    ...(await loadServerlessApis()),
+    ...(await loadAutoOpsApis()),
+    ...connectedDefs,
+  ]
   for (const def of allDefs) {
     validateCloudApiDefinition(def)
   }
 
-  const { promoted, hosted, serverless, monitoring } = partitionDefinitions(allDefs)
+  const { promoted, hosted, serverless, monitoring, connected } = partitionDefinitions(allDefs, new Set(connectedDefs))
   const promotedGroups = buildFlatNamespaceGroups(promoted, 'Cloud', PROMOTED_NAMESPACES)
   const hostedGroup = buildHostedGroup(hosted)
   const serverlessGroup = buildServerlessGroup(serverless)
@@ -331,6 +355,10 @@ export async function registerCloudCommands (
     defineGroup(
       { name: 'monitoring', description: 'Elastic Cloud Monitoring (AutoOps) for deployments, projects, and connected clusters' },
       ...buildFlatNamespaceGroups(monitoring, 'Cloud monitoring'),
+    ),
+    defineGroup(
+      { name: 'connected', description: 'Elastic Cloud Connect clusters, organizations, and API keys' },
+      ...buildFlatNamespaceGroups(connected, 'Cloud Connect', new Map(), true),
     ),
   )
 }

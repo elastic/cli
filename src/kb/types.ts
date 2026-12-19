@@ -12,7 +12,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD'
  * Declarative description of a single Kibana API endpoint.
  *
  * `input` is a plain JSON Schema object whose properties carry `x-found-in`
- * routing metadata (`"path"`, `"query"`, or `"body"`).
+ * routing metadata (`"path"`, `"query"`, `"body"`, `"header"`, or `"space"`).
  */
 export interface KbApiDefinition {
   name: string

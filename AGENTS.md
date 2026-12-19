@@ -56,7 +56,7 @@ Commands are defined via shared config structures (see `factory.ts`). Custom log
 
 ## Fix at the source
 
-Before changing command names, flags, descriptions, or input/response shapes that come from `@elastic/schemas` (`elastic/schemas-js` repo), decide where the defect you're fixing lives. The chain is API spec -> code generator (private `elastic/elastic-client-generator-js` repo) -> `@elastic/schemas` package -> this CLI.
+Before changing command names, flags, descriptions, or input/response shapes that come from `@elastic/schemas` (`elastic/schemas-js` repo), decide where the defect you're fixing lives. The chain is API spec -> code generator (private `elastic/elastic-client-generator-js` repo) -> `@elastic/schemas` package -> this CLI. The repo map, the regen command, and which CI failure belongs in which repo are in `.github/skills/schemas-chain/SKILL.md`.
 
 - Wrong, ugly, or inconsistent data in a schema or spec (names, `operationId`s, descriptions, types, missing `x-` annotations): **stop. Do not patch it here.** Tell the human which upstream repo owns it and draft an issue there.
 - CLI-only UX policy (output format, aliases, grouping, safety prompts) is in scope here.
@@ -102,7 +102,7 @@ All requirements below are non-negotiable and enforced at review time.
 
 ### Mutations and Side Effects
 
-- **`--dry-run`**: Every command that mutates state or makes a network call MUST support `--dry-run`. In dry-run mode: validate all inputs, print the resolved request payload, exit 0 without executing.
+- **`--dry-run`**: Every command that mutates state or makes a network call MUST support `--dry-run`. In dry-run mode: validate inputs against the schema, exit 0 without executing. Checks done while building the request (e.g. path-segment or space-ID rejection) are not run.
 - **Local commands that gain network I/O**: When a change makes a previously local-only command contact a service (including best-effort lookups), verify: all input is validated before any request; the request is time-bounded (`AbortSignal.timeout`, covering the body read); plaintext `http://` to non-loopback hosts calls `warnIfPlaintext`; the command still succeeds when the service is unreachable. Such best-effort lookups, which exist only for convenience and are skipped silently on failure, are exempt from the `--dry-run` rule above.
 
 ### Credentials and Configuration
@@ -112,7 +112,7 @@ All requirements below are non-negotiable and enforced at review time.
 
 ### Transport Abstraction
 
-- **Hide routing metadata**: `x-found-in: path | query | body` is an implementation detail. It MUST NOT appear in help text, schema output, or error messages.
+- **Hide routing metadata**: `x-found-in: path | query | body | header | space` is an implementation detail. It MUST NOT appear in help text, schema output, or error messages.
 - **Validate path parameter coverage**: If a schema field has `x-found-in: "path"` but the URL template has no matching placeholder, the system MUST fail fast at registration time.
 
 ### Cross-Platform Compatibility
@@ -196,6 +196,8 @@ After every implementation change:
 When constructing URLs, sending credentials, or making HTTP requests:
 
 - **Encode path parameters**: Use `encodeURIComponent()` or an equivalent wrapper. Never bare `String(value)`.
+- **Validate IDs the server parses itself**: Encoding is not enough when the server matches a segment with its own grammar (e.g. Kibana's `/s/<space>` prefix). Reject non-matching values with `input_error` instead of sending a request that silently targets the wrong resource.
+- **Match URL parts on the parsed URL**: Inspect `new URL(...).pathname` (normalized, trailing slashes trimmed), never regex the raw URL string, which confuses hostnames with path segments and misses `.` segments.
 - **Validate URL schemes**: Reject anything other than `http://` or `https://`. Warn on plaintext `http://` for non-localhost targets.
 - **Audit before copying**: If replicating URL-building logic from another file, check it for encoding and validation gaps.
 - **Set `redirect: 'error'`** (or `'manual'`) on every `fetch` call that sends credentials. Never rely on the default `'follow'`.
@@ -269,6 +271,8 @@ All commit messages and PR titles MUST follow [Conventional Commits v1.0.0](http
 | `chore` | Dependencies, tooling, maintenance | No |
 | `refactor` | Code restructuring, no behavior change | No |
 | `revert` | Reverts a previous commit | Depends |
+
+Pick the type by what changed, not by whether it fixes something. `feat` and `fix` are for changes users of the published CLI see, because they trigger a release. A bug fix in CI, scripts, or tests uses `ci`, `chore`, or `test` (e.g. `ci: read hyperfine 2.x JSON in perf-check`, not `fix(ci): ...`).
 
 ### Scope
 

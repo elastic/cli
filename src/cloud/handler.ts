@@ -4,7 +4,7 @@
  */
 
 import type { CloudApiDefinition } from './types.ts'
-import type { CloudClient } from '../lib/cloud-client.ts'
+import type { CloudClient, CloudRequestParams } from '../lib/cloud-client.ts'
 import { getCloudClient } from '../lib/cloud-client.ts'
 import { inputError, missingConfigError, toErrorPayload, type DescribeError } from '../lib/error-payload.ts'
 import { buildCloudRequestParams } from './request-builder.ts'
@@ -37,7 +37,8 @@ const defaultDeps: CloudHandlerDeps = { getCloudClient, buildCloudRequestParams 
  * 1. Calls `getCloudClient()` to obtain the cached client (throws `missing_config`
  *    if no Cloud service is configured).
  * 2. Calls `buildCloudRequestParams(def, parsed, schemaArgs)` to assemble the request.
- * 3. Calls `client.request(params)` and returns the JSON response.
+ * 3. Calls `client.request(params)` and returns the JSON response. A Cloud Connect
+ *    response that includes an ETag header also returns that value on the object.
  * 4. Catches errors and returns structured `missing_config` or `cloud_api_error` payloads.
  */
 export function createCloudHandler(
@@ -62,7 +63,9 @@ export function createCloudHandler(
     }
 
     try {
-      const body = await client.request(params)
+      const body = isCloudConnect(def)
+        ? await readCloudConnect(client, params)
+        : await client.request(params)
 
       if (parsed.options.wait === true && isCreateProjectCommand(def.name)) {
         const id = (body as Record<string, unknown>)?.id as string | undefined
@@ -162,6 +165,21 @@ function isEmptyListBody (body: unknown): boolean {
   return false
 }
 
+function isCloudConnect (def: CloudApiDefinition): boolean {
+  return def.path.startsWith('/api/v1/cloud-connected/')
+}
+
+function isPlainRecord (body: unknown): body is Record<string, unknown> {
+  return body != null && typeof body === 'object' && Object.getPrototypeOf(body) === Object.prototype
+}
+
+/** Adds the response ETag when the server sent one. */
+async function readCloudConnect (client: CloudClient, params: CloudRequestParams): Promise<unknown> {
+  const { body, etag } = await client.requestWithMeta(params)
+  if (etag == null || !isPlainRecord(body)) return body
+  return { ...body, etag }
+}
+
 function cloudHint (def: CloudApiDefinition, status: number | undefined, message: string): string | undefined {
   if (status === 401 || status === 403) return CLOUD_AUTH_HINT
   if (status === 404) return listHint(def)
@@ -171,6 +189,11 @@ function cloudHint (def: CloudApiDefinition, status: number | undefined, message
 
 function describeCloudError (def: CloudApiDefinition): DescribeError {
   return (status, message, body) => {
+    // CloudClient sets this only when the request sent If-Match. A MultiErrorResponse body
+    // would otherwise replace it, so the user never sees the retry guidance.
+    if (status === 412 && message === 'ETag mismatch, GET again') {
+      return { message, hint: cloudHint(def, status, message) }
+    }
     const reported = status == null ? message : parseErrorsMessage(String(body)) ?? String(body)
     return { message: reported, hint: cloudHint(def, status, reported) }
   }

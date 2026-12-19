@@ -36,7 +36,7 @@ import { tmpdir } from "node:os"
 import { join, dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { isNoisy, isRegression, relNoise } from "./perf-check-lib.mjs"
+import { isNoisy, isRegression, parseHyperfineResults, relNoise } from "./perf-check-lib.mjs"
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -52,6 +52,8 @@ const { binary, compare, "update-baseline": updateBaseline, json } = parseArgs({
 const BASELINE_FILE = join(REPO_ROOT, "scripts", "perf-baselines.json")
 const baselineDoc = JSON.parse(readFileSync(BASELINE_FILE, "utf8"))
 const COMMANDS = baselineDoc.commands
+// Only the commands whose registration reads config; the rest never reach the loader.
+const POLICY_COMMANDS = ["elastic es --help", "elastic kb --help"]
 const BASELINES_MS = baselineDoc.baselines_ms
 
 // Warmups and runs. A high warmup drains disk/JIT caches; many runs tighten the
@@ -69,6 +71,9 @@ const NOISE_RETRY_REL_STDDEV = 0.10 // re-run a command once if relative stddev 
 
 // Pin to a single core when taskset is available (Linux CI). Prevents the
 // scheduler migrating the process mid-run, a common source of jitter.
+// hyperfine 2.x changed the --export-json shape; read it per the installed version.
+const HYPERFINE_VERSION = execFileSync("hyperfine", ["--version"], { encoding: "utf8" })
+
 let cpuPin = []
 try {
   execFileSync("taskset", ["--version"], { stdio: "ignore" })
@@ -93,28 +98,45 @@ const tmpDir = mkdtempSync(join(tmpdir(), "elastic-cli-bench-"))
 try {
   // Use a minimal static config so benchmarks measure CLI startup, not secret-store latency.
   const staticConfig = join(tmpDir, ".elasticrc.yml")
-  writeFileSync(staticConfig, [
-    'current_context: bench',
-    'detect_version: false',
+  // Every service is configured so --dry-run commands pass config validation.
+  const contexts = [
     'contexts:',
     '  bench:',
     '    elasticsearch:',
     '      url: http://localhost:9200',
     '      auth:',
     '        api_key: static-key',
+    '    kibana:',
+    '      url: http://localhost:5601',
+    '      auth:',
+    '        api_key: static-key',
+    '    cloud:',
+    '      url: https://api.elastic-cloud.com',
+    '      api_key: static-key',
     '',
-  ].join('\n'))
+  ]
+  // 0600, or the CLI warns on stderr about inline secrets on every run.
+  writeFileSync(staticConfig, ['current_context: bench', 'detect_version: false', ...contexts].join('\n'), { mode: 0o600 })
   const env = { ...process.env, ELASTIC_CLI_CONFIG_FILE: staticConfig }
+  // A command policy makes the early config load skip its fast scan and run the full loader.
+  const policyConfig = join(tmpDir, "policy.yml")
+  writeFileSync(policyConfig, ['current_context: bench', 'detect_version: false', 'commands:', '  blocked: [search]', ...contexts].join('\n'), { mode: 0o600 })
+  const policyEnv = { ...process.env, ELASTIC_CLI_CONFIG_FILE: policyConfig }
+  // The early config load only runs when a config file is found, so --compare
+  // also measures startup with none: an empty home dir and no env override.
+  const emptyHome = mkdtempSync(join(tmpDir, "home-"))
+  const noConfigEnv = { ...process.env, HOME: emptyHome, USERPROFILE: emptyHome }
+  delete noConfigEnv.ELASTIC_CLI_CONFIG_FILE
 
   // Run a hyperfine benchmark and return parsed results (array of {command, mean, stddev}).
   // `named` maps hyperfine -n labels in order to the command token arrays.
-  function hyperfine (named) {
+  function hyperfine (named, runEnv = env) {
     const jsonOut = join(tmpDir, `result-${Math.random().toString(36).slice(2)}.json`)
     // --shell=none (not the -N alias, which needs hyperfine >=1.19; apt on ubuntu-24.04 ships 1.18).
     const args = ["--shell=none", "--warmup", String(WARMUP), "--min-runs", String(MIN_RUNS), "--export-json", jsonOut]
     for (const [name, tokens] of named) args.push("-n", name, tokens.join(" "))
-    execFileSync("hyperfine", args, { stdio: "inherit", env })
-    return JSON.parse(readFileSync(jsonOut, "utf8")).results
+    execFileSync("hyperfine", args, { stdio: "inherit", env: runEnv })
+    return parseHyperfineResults(HYPERFINE_VERSION, JSON.parse(readFileSync(jsonOut, "utf8")))
   }
 
   if (compare != null) {
@@ -122,11 +144,18 @@ try {
     let failed = false
     const rows = []
     console.log(`A/B vs base build at ${baseRoot}\n`)
-    for (const label of COMMANDS) {
+    const cases = [
+      ...COMMANDS.map((command) => ({ command, label: command, runEnv: env })),
+      // --dry-run still validates config, so it exits 1 without a config file.
+      ...COMMANDS.filter((command) => !command.includes("--dry-run"))
+        .map((command) => ({ command, label: `${command} (no config)`, runEnv: noConfigEnv })),
+      ...POLICY_COMMANDS.map((command) => ({ command, label: `${command} (policy config)`, runEnv: policyEnv })),
+    ]
+    for (const { command, label, runEnv } of cases) {
       const run = () => hyperfine([
-        ["pr", commandTokens(REPO_ROOT, label)],
-        ["base", commandTokens(baseRoot, label)],
-      ])
+        ["pr", commandTokens(REPO_ROOT, command)],
+        ["base", commandTokens(baseRoot, command)],
+      ], runEnv)
       let results = run()
       // One retry if either side is too noisy to trust this sample.
       if (isNoisy(results, NOISE_RETRY_REL_STDDEV)) results = run()
@@ -175,6 +204,10 @@ try {
         continue
       }
       const baseline = BASELINES_MS[label]
+      if (baseline == null) {
+        console.log(`   ${label.padEnd(24)}  mean ${meanMs.toFixed(1)} ms  (no baseline yet; run --update-baseline)`)
+        continue
+      }
       const limit = baseline * ABS_THRESHOLD
       const pct = ((meanMs / baseline - 1) * 100).toFixed(1)
       const sign = meanMs > baseline ? "+" : ""

@@ -10,7 +10,7 @@ import { buildKibanaRequestParams } from '../../src/kb/request-builder.ts'
 import { missingConfigError, kibanaApiError } from '../../src/kb/errors.ts'
 import type { KbApiDefinition } from '../../src/kb/types.ts'
 import { HttpResponseError } from '../../src/lib/http-errors.ts'
-import type { KibanaClient, KibanaRequestParams } from '../../src/lib/kibana-client.ts'
+import { KibanaClient, type KibanaRequestParams } from '../../src/lib/kibana-client.ts'
 import type { ParsedResult } from '../../src/factory.ts'
 
 function listDef (): KbApiDefinition {
@@ -125,6 +125,26 @@ describe('createKbHandler', () => {
     assert.equal(result.error.code, 'kibana_api_error')
     assert.equal(result.error.status_code, 403)
   })
+
+  it('returns input_error when client.request rejects the request before sending', async () => {
+    const handler = createKbHandler(listDef(), {
+      getKibanaClient: () => new KibanaClient('http://localhost:5601/s/sales', { api_key: 'k' }),
+      buildKibanaRequestParams: () => ({ method: 'GET', path: '/s/marketing/test' }),
+    })
+    const result = await handler(parsed()) as { error: { code: string } }
+    assert.equal(result.error.code, 'input_error')
+  })
+
+  for (const rejection of [null, undefined]) {
+    it(`returns kibana_api_error when client.request rejects with ${String(rejection)}`, async () => {
+      const handler = createKbHandler(listDef(), {
+        getKibanaClient: () => ({ request: async () => Promise.reject(rejection) } as unknown as KibanaClient),
+        buildKibanaRequestParams: () => ({ method: 'GET', path: '/test' }),
+      })
+      const result = await handler(parsed()) as { error: { code: string } }
+      assert.equal(result.error.code, 'kibana_api_error')
+    })
+  }
 
   it('derives routing args from def.input once, at creation', async () => {
     const def: KbApiDefinition = {
