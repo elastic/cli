@@ -13,6 +13,7 @@
 
 import { Ajv } from 'ajv'
 import type { ValidateFunction } from 'ajv'
+import { resolveType, type JsonSchemaProp } from './json-schema-args.ts'
 
 /** Path segment: property name, or array index (as a number). */
 export type PathSegment = string | number
@@ -152,6 +153,30 @@ function deduplicateUnionErrors (errors: ValidationError[]): ValidationError[] {
   )
 }
 
+// No leading zeros, no exponent. "01" and "1e2" stay strings.
+const CANONICAL_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/
+
+/**
+ * Turns a numeric string into a number when the property is a number-or-enum
+ * union (`slices`, `wait_for_active_shards`). A free string branch or a string
+ * that already matches an enum value is left alone.
+ */
+function coerceNumericEnumUnions (schema: Record<string, unknown>, data: Record<string, unknown>): void {
+  const props = schema['properties']
+  if (props == null || typeof props !== 'object') return
+  const rawDefs = schema['$defs']
+  const defs = (rawDefs != null && typeof rawDefs === 'object' ? rawDefs : {}) as Record<string, JsonSchemaProp>
+  for (const [key, prop] of Object.entries(props as Record<string, JsonSchemaProp>)) {
+    const value = data[key]
+    if (typeof value !== 'string' || !CANONICAL_NUMBER.test(value)) continue
+    if (prop == null || typeof prop !== 'object') continue
+    const resolved = resolveType(prop, defs)
+    if (resolved.numericEnumUnion === true && resolved.enumStrings?.has(value) !== true) {
+      data[key] = Number(value)
+    }
+  }
+}
+
 /**
  * Validates `input` against a JSON Schema object.
  *
@@ -172,6 +197,9 @@ export function validateWithJsonSchema (
 
   // deep-clone input so defaults don't mutate the original object
   const data = JSON.parse(JSON.stringify(input ?? {})) as Record<string, unknown>
+  if (data != null && typeof data === 'object' && !Array.isArray(data)) {
+    coerceNumericEnumUnions(compilable, data)
+  }
 
   const ajv = getAjv()
   let validate: ValidateFunction
