@@ -3,7 +3,7 @@
 #
 # The bun binary needs glibc, so this is chainguard-base rather than wolfi/static.
 
-FROM docker.elastic.co/wolfi/chainguard-base:latest@sha256:b11f2799636c6d3ffbbd99e19ff9d2515821a07fbb9fe1eb60aaaba9f9c8c69b
+FROM docker.elastic.co/wolfi/chainguard-base:latest@sha256:532218c461bc575c7ee9f5bd6b35887b7cb73ebb7c504aab4542953c6e670f6e
 
 ARG VERSION
 ARG REVISION
